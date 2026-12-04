@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { ApplyRequest, DiscoverRequest, type Job, type Task } from '@vanguard/contracts';
-import { callApi, unwrap } from '../../lib/server/api';
+import { callApi, toAction, unwrap } from '../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -29,7 +29,7 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(parsed.data),
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { created: result.data.id };
   },
 
@@ -49,7 +49,7 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(parsed.data),
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { created: result.data.id };
   },
 };

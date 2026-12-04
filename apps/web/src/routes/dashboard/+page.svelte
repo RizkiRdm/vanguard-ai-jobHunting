@@ -11,6 +11,12 @@
   const waitingTasks = $derived(tasks.filter((t) => t.status === 'waiting_for_user'));
 </script>
 
+<svelte:head>
+  <title>Dashboard — Vanguard</title>
+  <meta name="description" content="View task progress, active job searches, and human-in-the-loop approvals." />
+</svelte:head>
+
+<h1 class="sr-only">Dashboard</h1>
 {#if form?.error}
   <div
     class="alert alert-error text-sm py-2 px-3 mb-4 rounded-lg border border-[var(--coral)] bg-red-950/40 text-red-200"
@@ -35,8 +41,8 @@
 <!-- Issue #92: Human-in-the-loop attention banner -->
 {#if waitingTasks.length > 0}
   <aside
-    class="alert border-2 border-[var(--amber)] bg-[#1e170a] text-[var(--snow)] rounded-2xl p-4 sm:p-5 mb-6 shadow-xl flex flex-col gap-4"
-    role="alert"
+    class="alert border-[0.5px] border-[var(--amber)] bg-[#1e170a] text-[var(--snow)] rounded-2xl p-4 sm:p-5 mb-6 flex flex-col gap-4"
+    role="region"
     aria-label="Pending user action"
   >
     <div
@@ -44,25 +50,25 @@
     >
       <div class="flex items-center gap-3">
         <span
-          class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-[var(--amber)] text-black font-extrabold text-sm shrink-0"
+          class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-[var(--amber)] text-black font-medium text-sm shrink-0"
         >
           !
         </span>
         <div>
-          <h3 class="font-bold text-sm sm:text-base text-[var(--amber)] flex items-center gap-2">
-            Action Needed: {waitingTasks.length}
-            {waitingTasks.length === 1 ? 'Task Waiting for Input' : 'Tasks Waiting for Input'}
-            <span class="badge badge-sm bg-[var(--amber)] text-black font-semibold border-none"
+          <h2 class="font-medium text-sm sm:text-base text-[var(--amber)] flex items-center gap-2 flex-wrap">
+            Action needed: {waitingTasks.length}
+            {waitingTasks.length === 1 ? 'task waiting for input' : 'tasks waiting for input'}
+            <span class="badge badge-sm bg-[var(--amber)] text-black font-medium border-none"
               >{waitingTasks.length}</span
             >
-          </h3>
+          </h2>
           <p class="text-xs text-[var(--chalk)] mt-0.5">
             Vanguard paused automated browser execution. Provide your response or authorization to
             resume.
           </p>
         </div>
       </div>
-      <div class="text-xs text-[var(--steel)] self-start sm:self-center">
+      <div class="text-xs text-[var(--fog)] self-start sm:self-center">
         Auto-refreshes on response
       </div>
     </div>
@@ -78,8 +84,8 @@
             <div class="flex items-center justify-between gap-2">
               <span
                 class="badge badge-xs {isInput
-                  ? 'bg-blue-500/20 text-[var(--arc-blue)] border-blue-500/30'
-                  : 'bg-amber-500/20 text-[var(--amber)] border-amber-500/30'} uppercase font-bold tracking-wider py-1.5 px-2"
+                  ? 'bg-blue-500/15 text-[var(--arc-blue)] border-blue-500/30'
+                  : 'bg-amber-500/15 text-[var(--amber)] border-amber-500/30'} uppercase font-medium tracking-wider py-1.5 px-2"
               >
                 {isInput ? 'Question / Input' : 'Submission Approval'}
               </span>
@@ -94,8 +100,8 @@
           </div>
           <div class="flex items-center justify-end gap-2 pt-1 border-t border-[var(--hairline)]">
             <a
-              class="btn btn-sm text-xs font-semibold px-4 rounded-lg border-none transition-all {isInput
-                ? 'bg-[var(--blue)] text-white hover:bg-blue-600'
+              class="btn btn-sm text-xs font-medium px-4 rounded-lg border-none transition-all {isInput
+                ? 'bg-[var(--bone)] text-[var(--ink)] hover:bg-white'
                 : 'bg-[var(--amber)] text-black hover:bg-amber-400'}"
               href="/tasks/{wt.id}"
             >
@@ -140,14 +146,14 @@
             class="task-card p-3 rounded-lg bg-[var(--charcoal)] border border-[var(--hairline)] hover:border-[var(--steel)] transition-colors"
           >
             <div class="task-card-main flex items-center justify-between gap-4">
-              <div class="task-summary flex-1 min-w-0">
-                <div class="task-summary-top flex items-center gap-2 mb-1">
-                  <span class="task-title font-medium text-sm text-[var(--snow)]">{task.type}</span>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                  <h3 class="task-title font-medium text-sm text-[var(--snow)]">{task.type}</h3>
                   <StatusBadge status={task.status} />
                 </div>
-                <div class="task-meta flex items-center gap-2 text-xs text-[var(--steel)]">
-                  <span class="task-id font-mono text-[11px]">{task.id}</span>
-                  <span>·</span>
+                <div class="task-meta flex items-center gap-2 text-xs text-[var(--fog)]">
+                  <span class="font-mono text-[11px]">{task.id.slice(0, 8)}</span>
+                  <span aria-hidden="true">·</span>
                   <span class="muted micro">{new Date(task.created_at).toLocaleString()}</span>
                 </div>
               </div>

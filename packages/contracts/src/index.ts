@@ -14,6 +14,56 @@ export type TaskStatus = z.infer<typeof TaskStatus>;
 export const TaskType = z.enum(['discover', 'apply']);
 export type TaskType = z.infer<typeof TaskType>;
 
+/** Per-type task payloads. Parsed at insert (service) and claim (worker); SQL stores raw jsonb. */
+export const DiscoveryPayload = z.object({
+  query: z.string().min(2),
+  limit: z.number().int().min(1).max(50),
+});
+export type DiscoveryPayload = z.infer<typeof DiscoveryPayload>;
+
+export const ApplyPayload = z.object({
+  source_url: z.string().url(),
+  title: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  // Merged in by resume_task when a human answers a parked task.
+  user_answer: z.unknown().optional(),
+});
+export type ApplyPayload = z.infer<typeof ApplyPayload>;
+
+export function parseDiscoveryPayload(raw: unknown): DiscoveryPayload {
+  return DiscoveryPayload.parse(raw);
+}
+
+export function parseApplyPayload(raw: unknown): ApplyPayload {
+  return ApplyPayload.parse(raw);
+}
+
+/** What request_approval wrote into approval.details; approve_task merges into it, never replaces. */
+export const ApprovalDetails = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('approval'),
+    submit_selector: z.string().optional(),
+    job: z
+      .object({
+        title: z.string().nullable(),
+        company: z.string().nullable(),
+        url: z.string(),
+      })
+      .optional(),
+  }),
+  z.object({ kind: z.literal('input') }),
+]);
+export type ApprovalDetails = z.infer<typeof ApprovalDetails>;
+
+export const Approval = z.object({
+  reason: z.string().optional(),
+  requested_at: z.string().optional(),
+  approved_at: z.string().optional(),
+  note: z.string().nullable().optional(),
+  details: ApprovalDetails.optional(),
+});
+export type Approval = z.infer<typeof Approval>;
+
 export const Task = z.object({
   id: z.string().uuid(),
   user_id: z.string().uuid(),
@@ -25,15 +75,7 @@ export const Task = z.object({
   error: z.string().nullable(),
   attempts: z.number().int(),
   max_attempts: z.number().int(),
-  approval: z
-    .object({
-      reason: z.string().optional(),
-      requested_at: z.string().optional(),
-      approved_at: z.string().optional(),
-      note: z.string().nullable().optional(),
-      details: z.record(z.string(), z.unknown()).optional(),
-    })
-    .nullable(),
+  approval: Approval.nullable(),
   created_at: z.string(),
   updated_at: z.string(),
   started_at: z.string().nullable(),

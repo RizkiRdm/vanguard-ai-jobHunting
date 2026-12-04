@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { HitlAnswer, type Job, type Task } from '@vanguard/contracts';
-import { callApi, unwrap } from '../../../lib/server/api';
+import { callApi, toAction, unwrap } from '../../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 export const actions: Actions = {
   cancel: async ({ locals, params }) => {
     const result = await callApi<Task>(locals, `/tasks/${params.id}/cancel`, { method: 'POST' });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { cancelled: true };
   },
 
@@ -24,7 +24,7 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ note: typeof note === 'string' ? note : undefined }),
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { approved: true };
   },
 
@@ -38,7 +38,7 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(parsed.data),
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { answered: true };
   },
 };

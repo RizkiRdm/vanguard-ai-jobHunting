@@ -27,6 +27,11 @@
   }
 </script>
 
+<svelte:head>
+  <title>Task {task.id.slice(0, 8)} ({task.type}) — Vanguard</title>
+  <meta name="description" content="View task status, execution logs, and approval actions." />
+</svelte:head>
+
 <div class="max-w-4xl mx-auto space-y-6">
   <!-- Navigation / Breadcrumbs -->
   <nav class="flex items-center gap-2 text-xs text-[var(--fog)]">

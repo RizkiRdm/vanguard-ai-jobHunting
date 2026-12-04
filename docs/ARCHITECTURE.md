@@ -113,8 +113,8 @@ cancelled from any non-final state by the owner
 
 ## Browser automation
 
-`openSession(userId)` launches Chromium with a per-user context and stored
-`storageState` in `.browser-state/` (directory 0700, file 0600, never served).
+`openSession(userId)` launches Chromium with an ephemeral, isolated browser context.
+No session cookies or storage state are persisted to disk.
 No remote debugging port is exposed and Playwright objects never leave the worker.
 
 `runApplication` loops screenshot → `generateJson(AiDecision)` → dispatch, bounded

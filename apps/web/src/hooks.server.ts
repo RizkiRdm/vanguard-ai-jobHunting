@@ -4,7 +4,14 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { dev } from '$app/env';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '$app/env/public';
 
-const PUBLIC_PATHS = new Set(['/', '/login', '/auth/callback']);
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/login',
+  '/auth/callback',
+  '/robots.txt',
+  '/favicon.svg',
+  '/favicon.ico',
+]);
 
 export const handle: Handle = async ({ event, resolve }) => {
   event.locals.supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {

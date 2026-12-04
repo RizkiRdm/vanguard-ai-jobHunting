@@ -9,5 +9,9 @@ export default defineConfig({
       'packages/*/src/**/*.test.ts',
       'scripts/**/*.test.mjs',
     ],
+    alias: {
+      '$app/env/private': './apps/web/src/lib/test/mocks/env-private.ts',
+      '$app/env/public': './apps/web/src/lib/test/mocks/env-public.ts',
+    },
   },
 });

@@ -1,12 +1,12 @@
 import { generateText, Output } from 'ai';
 import { google } from '@ai-sdk/google';
-import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { getEnv } from '../../config/env.ts';
 import { llmUsageLog } from '../../db/schema.ts';
 import { getDrizzle } from '../../lib/db.ts';
 import { logger } from '../../lib/logger.ts';
 import { AppError } from '../../lib/errors.ts';
+import * as queue from '../queue.ts';
 
 /** Tokens reserved before a call so concurrent requests cannot overspend the cap. */
 const RESERVATION_TOKENS = 4_000;
@@ -36,10 +36,12 @@ export async function generateJson<T extends z.ZodTypeAny>(
   const env = getEnv();
   const db = getDrizzle();
 
-  const reserved = (await db.execute(
-    sql`select public.reserve_llm_tokens(${options.userId}, ${RESERVATION_TOKENS}, ${env.DAILY_TOKEN_BUDGET}) as reserved`,
-  )) as unknown as Array<{ reserved: boolean }>;
-  if (reserved[0]?.reserved !== true) {
+  const reserved = await queue.reserveLlmTokens(
+    options.userId,
+    RESERVATION_TOKENS,
+    env.DAILY_TOKEN_BUDGET,
+  );
+  if (!reserved) {
     throw new AppError(429, 'budget_exceeded', 'Daily AI token budget exceeded.');
   }
 
@@ -87,9 +89,7 @@ export async function generateJson<T extends z.ZodTypeAny>(
     });
     throw new AppError(502, 'ai_unavailable', 'AI provider is unavailable.');
   } finally {
-    await db.execute(
-      sql`select public.settle_llm_tokens(${options.userId}, ${RESERVATION_TOKENS}, ${totalTokens})`,
-    );
+    await queue.settleLlmTokens(options.userId, RESERVATION_TOKENS, totalTokens);
     await db.insert(llmUsageLog).values({
       user_id: options.userId,
       model: env.AI_MODEL,

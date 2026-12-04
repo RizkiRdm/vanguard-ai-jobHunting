@@ -156,9 +156,8 @@ RLS is enabled on all of them with per-user policies. `llm_usage_log`,
 
 Storage: bucket `resumes`, private, 10 MB, `application/pdf` only. Object names are
 `<user_id>/<uuid>.pdf`, generated server-side. The web app only ever sees a 60
-second signed URL. Browser session state lives in `.browser-state/<user_id>.json`
-on the worker host, mode 0600 inside a 0700 directory, outside the database and
-never served.
+second signed URL. Browser sessions are ephemeral and isolated per task; no session
+state is written to disk.
 
 ## Key dependencies
 

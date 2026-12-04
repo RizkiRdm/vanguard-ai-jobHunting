@@ -84,9 +84,9 @@ and `bun run doctor` (environment diagnostic). Both must pass before you call wo
   Never trust a user id from a body, query string, cookie value or client header.
 - Every user-owned read and write filters on the authenticated user id. The
   secret key (`SUPABASE_SECRET_KEY`) bypasses RLS, so RLS alone is not authorization.
-- Never expose the secret key, Playwright objects, CDP/debug ports, browser
-  cookies or `.browser-state/` files to the client. No tokens in URLs. Session
-  cookies stay `HttpOnly`.
+- Never expose the secret key, Playwright objects, CDP/debug ports, or
+  browser cookies to the client. No tokens in URLs. Session cookies stay
+  `HttpOnly`.
 - Uploads: size limit, MIME check and `%PDF-` magic-byte check, server-generated
   object names, private bucket, signed URLs only.
 - Never submit an application without an approval record. The agent stops at
@@ -161,8 +161,8 @@ These have all cost time before. Check them first when something behaves oddly.
 - **The worker leases tasks.** A crashed worker's task is requeued by
   `reclaim_expired_tasks` after `TASK_LEASE_SECONDS`. Do not shorten the lease
   below the longest browser step or two workers can own one task.
-- **Browser state is credentials.** `.browser-state/<user>.json` holds session
-  cookies; it is gitignored and must never be served or logged.
+- **Browser sessions are ephemeral.** Browser contexts launch fresh per task;
+  no session cookies or storage state are saved to disk.
 - **DuckDuckGo HTML search is a scrape.** Selectors can change; when discovery
   returns nothing, check `searchJobs` before blaming the AI.
 - **Routing structure:** `/` is the public marketing landing page (with Anime.js

@@ -6,7 +6,7 @@ Scope: **Research + proof of concept only.** No production browser code changed.
 ## Baseline (current)
 
 - Runtime: Node.js >= 22, Hono API + separate worker, Playwright (Chromium), Gemini.
-- Implementation: `apps/server/src/infrastructure/browser/session.ts` (launches Chromium, per-user `storageState` in `.browser-state/<user>.json`, isolated `BrowserContext`, no CDP/debug port), `discovery.ts` (search/scrape with `Page`), `application.ts` (screenshot → AI decision → action loop, approval gate before submit).
+- Implementation: `apps/server/src/infrastructure/browser/session.ts` (launches Chromium, ephemeral isolated `BrowserContext`, no CDP/debug port), `discovery.ts` (search/scrape with `Page`), `application.ts` (screenshot → AI decision → action loop, approval gate before submit).
 - Worker constraints: durable task leases/heartbeats/retries, observable errors, log redaction, **no submit without explicit approval**, no CAPTCHA/MFA/rate-limit bypass, browser state treated as credentials.
 
 ## Phase 1 — Research

@@ -1,7 +1,8 @@
 import type { Task, TaskStatus, TaskType } from '@vanguard/contracts';
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { TaskRow } from '../../db/schema.ts';
 import { tasks } from '../../db/schema.ts';
+import * as queue from '../../infrastructure/queue.ts';
 import { getDrizzle } from '../../lib/db.ts';
 import { AppError } from '../../lib/errors.ts';
 
@@ -9,6 +10,7 @@ function toIso(value: Date | null): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
+/** Maps a raw queue row to the wire Task shape. */
 export function mapTask(row: TaskRow): Task {
   return {
     id: row.id,
@@ -27,11 +29,6 @@ export function mapTask(row: TaskRow): Task {
     started_at: toIso(row.started_at),
     finished_at: toIso(row.finished_at),
   };
-}
-
-/** Drizzle cannot infer the shape of a set-returning SQL function. */
-async function selectRows<T>(query: SQL): Promise<T[]> {
-  return (await getDrizzle().execute(query)) as unknown as T[];
 }
 
 export async function insertTask(input: {
@@ -78,10 +75,7 @@ export async function findTask(userId: string, taskId: string): Promise<Task | n
 }
 
 export async function claimNextTask(workerId: string, leaseSeconds: number): Promise<Task | null> {
-  const rows = await selectRows<TaskRow>(
-    sql`select * from public.claim_task(${workerId}, ${leaseSeconds})`,
-  );
-  const row = rows[0];
+  const row = await queue.claimTaskRow(workerId, leaseSeconds);
   return row ? mapTask(row) : null;
 }
 
@@ -90,10 +84,7 @@ export async function heartbeatTask(
   workerId: string,
   leaseSeconds: number,
 ): Promise<boolean> {
-  const rows = await selectRows<{ heartbeat_task: boolean }>(
-    sql`select public.heartbeat_task(${taskId}, ${workerId}, ${leaseSeconds}) as heartbeat_task`,
-  );
-  return rows[0]?.heartbeat_task === true;
+  return queue.heartbeatTask(taskId, workerId, leaseSeconds);
 }
 
 export async function finishTask(input: {
@@ -103,14 +94,7 @@ export async function finishTask(input: {
   result?: Record<string, unknown>;
   error?: string;
 }): Promise<boolean> {
-  const result = input.result ? JSON.stringify(input.result) : null;
-  const rows = await selectRows<{ finish_task: boolean }>(
-    sql`select public.finish_task(
-          ${input.taskId}, ${input.workerId}, ${input.status},
-          ${result}::jsonb, ${input.error ?? null}
-        ) as finish_task`,
-  );
-  return rows[0]?.finish_task === true;
+  return queue.finishTask(input);
 }
 
 export async function resumeTask(
@@ -118,29 +102,17 @@ export async function resumeTask(
   userId: string,
   answer: Record<string, unknown>,
 ): Promise<boolean> {
-  const rows = await selectRows<{ resume_task: boolean }>(
-    sql`select public.resume_task(${taskId}, ${userId}, ${JSON.stringify(answer)}::jsonb) as resume_task`,
-  );
-  return rows[0]?.resume_task === true;
+  return queue.resumeTask(taskId, userId, answer);
 }
 
 export async function approveTask(taskId: string, userId: string, note?: string): Promise<boolean> {
-  const rows = await selectRows<{ approve_task: boolean }>(
-    sql`select public.approve_task(${taskId}, ${userId}, ${note ?? null}) as approve_task`,
-  );
-  return rows[0]?.approve_task === true;
+  return queue.approveTask(taskId, userId, note);
 }
 
 export async function cancelTask(taskId: string, userId: string): Promise<boolean> {
-  const rows = await selectRows<{ cancel_task: boolean }>(
-    sql`select public.cancel_task(${taskId}, ${userId}) as cancel_task`,
-  );
-  return rows[0]?.cancel_task === true;
+  return queue.cancelTask(taskId, userId);
 }
 
 export async function reclaimExpiredTasks(): Promise<number> {
-  const rows = await selectRows<{ reclaim_expired_tasks: number }>(
-    sql`select public.reclaim_expired_tasks() as reclaim_expired_tasks`,
-  );
-  return rows[0]?.reclaim_expired_tasks ?? 0;
+  return queue.reclaimExpiredTasks();
 }

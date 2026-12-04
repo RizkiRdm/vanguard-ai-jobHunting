@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /tasks/
+Disallow: /profile
+Disallow: /auth/

@@ -1,6 +1,6 @@
 # Vanguard AI Job Hunting — Project Memory
 
-**Last updated:** 2026-11-20 | **Commit:** `4aaf0e5` (main) | **Branch:** main
+**Last updated:** 2026-12-04 | **Commit:** `4aaf0e5` (main) | **Branch:** main
 
 ---
 
@@ -95,11 +95,10 @@ docs/
 - ✅ Mobile-first dark UI system (issue #82): docs/DESIGN.md + tokens in app.css, StatusBadge, +error page, dashboard/profile/login/task detail restyled
 - ✅ **#84 (2026-11-14, `bcac122`)**: worker startup env loading fixed — `getEnv()` loads cwd + repo-root `.env` (`REPO_ROOT_ENV`) so `bun run worker` boots from root and `apps/server`; regression test in `apps/server/src/config/env.test.ts`.
 - ✅ **#85 (2026-11-14, `f832ce4`)**: auth email-confirmation audit — confirmed `public.users` stores no passwords (Supabase Auth owns credentials); actionable sign-in/signup messaging via `apps/web/src/lib/auth{.ts,.test.ts}`; vitest includes web tests; `docs/SETUP.md` clarified (local confirm-email off, prod on).
-- ✅ **#86 (2026-11-14, `3a7ed00`)**: local Supabase + cloud promotion workflow defined — `supabase/config.toml`, gitignored local state, `docs/SETUP.md`/`docs/ARCHITECTURE.md` document single `public.schema_migrations` history via `bun run db:migrate` and explicit migration-only promotion (no local data/secrets).
+- ✅ **#86 (2026-11-14, `3a7ed00`)**: cloud promotion workflow defined — `supabase/config.toml`, gitignored local state, `docs/SETUP.md`/`docs/ARCHITECTURE.md` document single `public.schema_migrations` history via `bun run db:migrate` and explicit migration-only promotion (no local data/secrets).
 - ✅ **#87 (2026-11-14, `03b9c3e`, Phase 1 defer)**: `agent-browser` evaluated (0.41.1 POC: open/snapshot/fill/click/timeout/cleanup). Findings + **defer** recorded in `docs/AGENT_BROWSER_EVALUATION.md`; Playwright unchanged, Phase 2 requires explicit go.
-- ✅ **#88 (2026-11-18, `b6429cd`)**: DuckDuckGo TLS cert navigation error fixed — canonical endpoint `https://duckduckgo.com/html/` with fallback to `https://html.duckduckgo.com/html/`, retry loop, unwrap redirect decoding, and regression unit tests.
+- ✅ **#88 (2026-11-19, `b6429cd`)**: DuckDuckGo TLS cert navigation error fixed — canonical endpoint `https://duckduckgo.com/html/` with fallback to `https://html.duckduckgo.com/html/`, retry loop, unwrap redirect decoding, and regression unit tests.
 - ✅ **#93 (2026-11-19, `6a87dd9`)**: UI standardization with Tailwind CSS v4 & DaisyUI v5 — `PasswordInput.svelte` with show/hide toggle and full ARIA accessibility, DaisyUI forms, cards, alerts, badges across app.
-- ✅ **#89 (2026-11-19, `6a87dd9`)**: Routing restructure — public landing page at `/`, authenticated user dashboard moved to `/dashboard`, `PUBLIC_PATHS` updated to permit `/`, `/login`, `/auth/callback`, auth redirects updated.
 - ✅ **#90 (2026-11-19, `6a87dd9`)**: Google OAuth + email/password login — "Continue with Google" OAuth trigger, `/auth/callback/+server.ts` code exchange for session cookies with open-redirect protection.
 - ✅ **#94 (2026-11-19, `6a87dd9`)**: Public responsive landing page at `/` — built with DaisyUI + Anime.js micro-interactions, responsive mobile/tablet/desktop layouts, strict human-in-the-loop guarantee banner, `prefers-reduced-motion` compliance.
 - ✅ **#91 (2026-11-20, `4aaf0e5`)**: Resume upload AI auto-population & dynamic UI states — multimodal Gemini extraction directly from uploaded PDF resume buffer, schema extraction with validation, profile auto-merge preserving existing user data, dynamic upload progress state machine (`idle` -> `uploading` -> `parsing` -> `success`), and mobile-first responsive DaisyUI controls.
@@ -118,7 +117,6 @@ docs/
 | **Wrong project residue**       | Empty `resumes` bucket on `orjicvxvqrvrazazclha` (cannot delete via SQL, `storage.protect_delete`)                                                                              | Delete in that project's dashboard → Storage                                                 |
 | **Auth E2E**                    | Only 401 path verified; no real signed-in user token tested. #85 improved messaging/docs but confirm-email toggle not reproduced on a live/local Supabase instance in this env. | Sign up/in via `/login`, call `/tasks` with real token; verify confirm-email on/off behavior |
 | **Cross-account isolation**     | Not tested at runtime                                                                                                                                                           | Second account cannot read first's task/resume (expect 404)                                  |
-| **Local Supabase verification** | #86 documented workflow/config but Supabase CLI not installed here; `supabase start`/clean rebuild not executed                                                                 | Install CLI, run local stack, build from migrations, verify `public.schema_migrations`       |
 | **Cloud promotion**             | Documented as explicit/reviewed; not executed                                                                                                                                   | Apply migrations to hosted project via `DATABASE_URL=<pooler> bun run db:migrate` when ready |
 | **DB integration tests**        | 4 tests skipped (need `TEST_DATABASE_URL`)                                                                                                                                      | Run against real DB or decide CI strategy                                                    |
 | **Discover task**               | Never run against live DuckDuckGo + Gemini                                                                                                                                      | One end-to-end: queued → running → succeeded                                                 |
@@ -128,6 +126,7 @@ docs/
 | **CI**                          | Never ran on GitHub Actions for current state                                                                                                                                   | Push/confirm typecheck/lint/format/test/build pass                                           |
 | **Deployment**                  | No host chosen for long-lived Node + Chromium                                                                                                                                   | Decide before any deploy work                                                                |
 | **Repo hygiene**                | Unrelated dirty/untracked files remain; repo-wide `prettier --check .` fails on them                                                                                            | Clean/format or scope format checks in CI intentionally                                      |
+| **Browser automation**          | Not tested with real CAPTCHA/MFA/rate-limit bypass scenarios                                                                                                                    | Not required unless user requests; maintain strict separation |
 
 ---
 
@@ -135,12 +134,12 @@ docs/
 
 1. **SQL is authoritative** — `drizzle-kit migrate`/`push` NOT used. RLS, triggers, grants, bucket cannot be expressed in Drizzle schema. Migrations applied via `bun run db:migrate` (idempotent per filename).
 2. **Drizzle = query types only** — `src/db/schema.ts` mirrors tables for typing. JSONB cast as `${JSON.stringify(v)}::jsonb`.
-3. **Transaction pooler required** — Direct host is IPv6-only. `DATABASE_URL` must be `postgresql://postgres.<ref>:<pw>@aws-0-<region>.pooler.supabase.com:6543/postgres` with `prepare:false`.
+3. **Transaction pooler required** — Direct host is IPv6-only. `DATABASE_URL` must be `postgresql://postgres.:<pw>@aws-0-<region>.pooler.supabase.com:6543/postgres` with `prepare:false`.
 4. **Auth via JWKS** — `verifyAuth` from `@supabase/server` validates tokens locally against `SUPABASE_JWKS_URL`. No per-request Auth API call.
 5. **Approval gate** — AI action `ready_to_submit` NEVER clicks. Task parks via `request_approval`; only explicit user `approve` re-queues, then worker clicks captured `submit_selector`.
 6. **No fabricated data** — Discovery scrapes DuckDuckGo HTML; empty results = honest empty state.
 7. **Service role bypasses RLS** — Every repository query filters on `user_id` explicitly. RLS is a backstop.
-8. **`.browser-state/` = credentials** — Gitignored, never served, never logged.
+8. **`.browser-state/` = credentials** — Gitignored, never served, never logged. Sessions are ephemeral, isolated per task.
 
 ---
 
@@ -156,7 +155,7 @@ bun run worker                # Background task worker
 
 bun run typecheck             # tsc + svelte-check
 bun run lint
-bun run test                      # vitest (10 pass, 4 skipped)
+bun run test                      # vitest (46 pass, 4 DB skipped)
 bun run build                 # Web production build
 bun run format:check
 ```
@@ -168,10 +167,10 @@ bun run format:check
 **Server (`.env`):**
 
 - `DATABASE_URL` — Pooler URL (port 6543, `prepare:false`)
-- `SUPABASE_URL` — `https://<ref>.supabase.co`
+- `SUPABASE_URL` — `https://<PROJECT>.supabase.co`
 - `SUPABASE_PUBLISHABLE_KEY` — `sb_publishable_...` (client-side, RLS-bound)
 - `SUPABASE_SECRET_KEY` — `sb_secret_...` (server-side, bypasses RLS)
-- `SUPABASE_JWKS_URL` — `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`
+- `SUPABASE_JWKS_URL` — `https://<PROJECT>.supabase.co/auth/v1/.well-known/jwks.json`
 - `GEMINI_API_KEY` — Gemini API key
 
 **Web (validated at build/start by `apps/web/src/env.ts`):**
@@ -229,3 +228,6 @@ bun run format:check
 - Don't put tokens in URLs; session cookies stay HttpOnly
 - Don't use `drizzle-kit push` or `drizzle-kit migrate` for schema changes
 - Don't edit applied migrations; add new ones
+- Don't commit to `main` branch unless feature is production-ready (zero tolerance for errors)
+
+@255@

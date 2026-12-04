@@ -8,9 +8,9 @@
   --graphite: #131416;
   --charcoal: #1f1f21;
   --smoke: #3c3d3e;
-  --steel: #71717a;
-  --fog: #858687;
-  --ash: #9d9e9f;
+  --steel: #94949e;
+  --fog: #a1a1aa;
+  --ash: #b4b4bb;
   --chalk: #cececf;
   --snow: #ffffff;
   --bone: #f2f2f2;
@@ -245,9 +245,15 @@ main {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.2;
+  /* Neutral elevation; daisyUI's default tints this with its own theme colors. */
+  --btn-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.1), 0 0 1px rgba(0, 0, 0, 0.1);
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
+}
+.btn:focus-visible {
+  outline: none;
 }
 
 .btn-primary {
@@ -399,7 +405,7 @@ select {
 
 input::placeholder,
 textarea::placeholder {
-  color: #68696c;
+  color: #858687;
 }
 
 input:hover,
@@ -536,8 +542,8 @@ input[type='file']::file-selector-button {
 }
 
 .task-meta {
-  font-size: 10px;
-  color: var(--steel);
+  font-size: 11px;
+  color: var(--fog);
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -550,6 +556,7 @@ input[type='file']::file-selector-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
   width: fit-content;
   max-width: 100%;
   padding: 4px 7px;
@@ -557,7 +564,7 @@ input[type='file']::file-selector-button {
   border-radius: 6px;
   color: var(--chalk);
   text-transform: capitalize;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.015em;
   line-height: 1.1;
   white-space: nowrap;
@@ -620,29 +627,8 @@ input[type='file']::file-selector-button {
 
 /* Task detail */
 
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--steel);
-  font-size: 11px;
-  margin-bottom: 22px;
-}
 
-.task-summary {
-  background: var(--graphite);
-  border: 0.5px solid var(--hairline);
-  border-radius: var(--radius-md);
-  padding: 19px;
-  margin-bottom: 14px;
-}
 
-.task-summary-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  align-items: flex-start;
-}
 
 .task-id {
   color: var(--steel);
@@ -651,27 +637,8 @@ input[type='file']::file-selector-button {
   overflow-wrap: anywhere;
 }
 
-.task-metadata {
-  display: grid;
-  gap: 12px;
-  margin-top: 19px;
-  padding-top: 15px;
-  border-top: 0.5px solid var(--hairline);
-}
 
-.data-label {
-  color: var(--steel);
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  margin-bottom: 5px;
-}
 
-.data-value {
-  color: var(--chalk);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
 
 .approval-panel {
   border-color: rgba(251, 191, 36, 0.25);
@@ -735,22 +702,7 @@ pre {
 
 /* Profile */
 
-.profile-layout {
-  display: grid;
-  gap: 14px;
-  align-items: start;
-}
 
-.resume-card {
-  display: flex;
-  gap: 11px;
-  align-items: flex-start;
-  padding: 12px;
-  border: 0.5px solid var(--hairline);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.02);
-  margin: 13px 0;
-}
 
 .pdf-icon {
   width: 34px;
@@ -853,17 +805,6 @@ pre {
     padding: 36px 24px 76px;
   }
 
-  .dashboard-layout {
-    grid-template-columns: minmax(0, 1.1fr) minmax(310px, 0.9fr);
-  }
-
-  .profile-layout {
-    grid-template-columns: minmax(0, 1.25fr) minmax(270px, 0.75fr);
-  }
-
-  .task-metadata {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 900px) {
@@ -871,13 +812,7 @@ pre {
     padding: 22px;
   }
 
-  .task-summary {
-    padding: 23px;
-  }
 
-  .task-metadata {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 
   .auth-card {
     padding: 28px;
@@ -908,9 +843,6 @@ pre {
     padding: 15px;
   }
 
-  .task-summary-top {
-    flex-direction: column;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

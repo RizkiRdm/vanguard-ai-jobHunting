@@ -1,24 +1,13 @@
 import { createMiddleware } from 'hono/factory';
-import { sql } from 'drizzle-orm';
 import { getEnv } from '../config/env.ts';
+import { consumeRateLimit } from '../infrastructure/queue.ts';
 import { AppError } from '../lib/errors.ts';
-import { getDrizzle } from '../lib/db.ts';
 import type { AppEnv } from '../types.ts';
 
 /**
  * Database-backed rate limiter. Stored in Postgres so the limit survives restarts
- * and is shared by every API and worker process.
+ * and is shared by every API and worker process. SQL lives in infrastructure/queue.ts.
  */
-export async function consumeRateLimit(
-  key: string,
-  limit: number,
-  windowSeconds: number,
-): Promise<boolean> {
-  const rows = (await getDrizzle().execute(
-    sql`select consume_rate_limit(${key}, ${limit}, ${windowSeconds}) as allowed`,
-  )) as unknown as Array<{ allowed: boolean }>;
-  return rows[0]?.allowed === true;
-}
 
 /**
  * Limits a route per authenticated user (falls back to client IP for anonymous

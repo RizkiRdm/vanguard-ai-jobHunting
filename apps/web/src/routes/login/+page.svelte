@@ -89,6 +89,14 @@
   }
 </script>
 
+<svelte:head>
+  <title>Sign in — Vanguard</title>
+  <meta
+    name="description"
+    content="Sign in or register for your Vanguard job hunting assistant account."
+  />
+</svelte:head>
+
 <div class="auth-wrap flex min-h-[calc(100vh-80px)] items-center justify-center p-4">
   <div
     class="auth-card card w-full max-w-md bg-[var(--graphite)] shadow-xl border border-[var(--hairline)] rounded-2xl p-6 sm:p-8"
@@ -133,7 +141,6 @@
     <!-- Mode Switcher -->
     <div
       class="auth-switch grid grid-cols-2 p-1 bg-[var(--charcoal)] rounded-xl border border-[var(--hairline)] mb-6"
-      role="tablist"
     >
       <button
         type="button"

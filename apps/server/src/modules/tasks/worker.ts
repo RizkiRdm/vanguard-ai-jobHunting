@@ -1,9 +1,9 @@
-import type { Task } from '@vanguard/contracts';
-import { sql } from 'drizzle-orm';
+import type { Task, TaskStatus } from '@vanguard/contracts';
+import { parseApplyPayload, parseDiscoveryPayload } from '@vanguard/contracts';
 import { getEnv } from '../../config/env.ts';
-import { getDrizzle } from '../../lib/db.ts';
 import { logger } from '../../lib/logger.ts';
 import { getAdminClient } from '../../lib/supabase.ts';
+import * as queue from '../../infrastructure/queue.ts';
 import { openSession } from '../../infrastructure/browser/session.ts';
 import { searchJobs } from '../../infrastructure/browser/discovery.ts';
 import { runApplication } from '../../infrastructure/browser/application.ts';
@@ -13,27 +13,8 @@ import * as repo from './repository.ts';
 
 const log = logger.child({ service: 'task_worker' });
 
-async function requestApproval(
-  task: Task,
-  workerId: string,
-  reason: string,
-  details: Record<string, unknown>,
-): Promise<void> {
-  await getDrizzle().execute(
-    sql`select public.request_approval(
-      ${task.id},
-      ${workerId},
-      ${reason},
-      ${JSON.stringify(details)}::jsonb
-    )`,
-  );
-}
-
 async function retryOrFail(task: Task, workerId: string, error: string): Promise<void> {
-  const backoff = Math.min(60, 5 * task.attempts);
-  await getDrizzle().execute(
-    sql`select public.retry_task(${task.id}, ${workerId}, ${error}, ${backoff})`,
-  );
+  await queue.retryTask(task.id, workerId, error, task.attempts);
 }
 
 async function downloadResume(
@@ -51,9 +32,7 @@ async function downloadResume(
 }
 
 async function runDiscovery(task: Task): Promise<void> {
-  const query = String(task.payload.query ?? '');
-  const limit = Number(task.payload.limit ?? 20);
-  if (!query) throw new Error('Discovery task has no query');
+  const { query, limit } = parseDiscoveryPayload(task.payload);
 
   const session = await openSession(task.user_id);
   try {
@@ -76,23 +55,23 @@ async function runDiscovery(task: Task): Promise<void> {
 }
 
 async function runApplicationTask(task: Task, workerId: string): Promise<void> {
-  const url = String(task.payload.source_url ?? '');
-  if (!url) throw new Error('Apply task has no source_url');
+  const payload = parseApplyPayload(task.payload);
+  const url = payload.source_url;
 
   const profile = await getProfile(task.user_id);
   const approved = Boolean(task.approval && 'approved_at' in task.approval);
   const submitSelector =
-    typeof task.approval?.details?.submit_selector === 'string'
-      ? task.approval.details.submit_selector
+    task.approval?.details?.kind === 'approval'
+      ? (task.approval.details.submit_selector ?? null)
       : null;
 
   const userAnswer =
-    typeof task.payload.user_answer === 'object' && task.payload.user_answer !== null
-      ? JSON.stringify(task.payload.user_answer)
+    typeof payload.user_answer === 'object' && payload.user_answer !== null
+      ? JSON.stringify(payload.user_answer)
       : '';
 
   const goal = [
-    `Fill and submit the job application for "${task.payload.title ?? 'the job'}"`,
+    `Fill and submit the job application for "${payload.title ?? 'the job'}"`,
     `Candidate: ${profile?.full_name ?? 'unknown'}`,
     `Target role: ${profile?.target_role ?? 'unknown'}`,
     `Summary: ${profile?.summary ?? 'not provided'}`,
@@ -117,17 +96,17 @@ async function runApplicationTask(task: Task, workerId: string): Promise<void> {
     });
 
     if (outcome.kind === 'awaiting_approval') {
-      await requestApproval(task, workerId, outcome.reason, {
+      await queue.requestApproval(task.id, workerId, outcome.reason, {
         kind: 'approval',
         submit_selector: outcome.submitSelector,
-        job: { title: task.payload.title ?? null, company: task.payload.company ?? null, url },
+        job: { title: payload.title ?? null, company: payload.company ?? null, url },
       });
       log.info('task_awaiting_approval', { taskId: task.id });
       return;
     }
 
     if (outcome.kind === 'awaiting_input') {
-      await requestApproval(task, workerId, outcome.reason, { kind: 'input' });
+      await queue.requestApproval(task.id, workerId, outcome.reason, { kind: 'input' });
       log.info('task_awaiting_input', { taskId: task.id });
       return;
     }
@@ -149,26 +128,57 @@ async function runApplicationTask(task: Task, workerId: string): Promise<void> {
   }
 }
 
+export interface TaskWorkerDeps {
+  config: { concurrency: number; pollMs: number; leaseSeconds: number };
+  claim: (workerId: string, leaseSeconds: number) => Promise<Task | null>;
+  heartbeat: (taskId: string, workerId: string, leaseSeconds: number) => Promise<boolean>;
+  finish: (input: {
+    taskId: string;
+    workerId: string;
+    status: TaskStatus;
+    result?: Record<string, unknown>;
+    error?: string;
+  }) => Promise<boolean>;
+  reclaim: () => Promise<number>;
+  runDiscovery: (task: Task) => Promise<void>;
+  runApply: (task: Task, workerId: string) => Promise<void>;
+}
+
+function envConfig(): TaskWorkerDeps['config'] {
+  const env = getEnv();
+  return {
+    concurrency: env.WORKER_CONCURRENCY,
+    pollMs: env.WORKER_POLL_MS,
+    leaseSeconds: env.TASK_LEASE_SECONDS,
+  };
+}
+
 export class TaskWorker {
   private readonly workerId: string;
-  private readonly concurrency: number;
-  private readonly pollMs: number;
-  private readonly leaseSeconds: number;
+  private readonly config: TaskWorkerDeps['config'];
+  private readonly deps: Omit<TaskWorkerDeps, 'config'>;
   private readonly inFlight = new Set<Promise<void>>();
   private stopping = false;
 
-  constructor(workerId = `worker-${process.pid}`) {
-    const env = getEnv();
+  constructor(workerId = `worker-${process.pid}`, deps: Partial<TaskWorkerDeps> = {}) {
+    const { config, ...overrides } = deps;
     this.workerId = workerId;
-    this.concurrency = env.WORKER_CONCURRENCY;
-    this.pollMs = env.WORKER_POLL_MS;
-    this.leaseSeconds = env.TASK_LEASE_SECONDS;
+    this.config = config ?? envConfig();
+    this.deps = {
+      claim: (w, l) => repo.claimNextTask(w, l),
+      heartbeat: (t, w, l) => repo.heartbeatTask(t, w, l),
+      finish: (input) => repo.finishTask(input),
+      reclaim: () => repo.reclaimExpiredTasks().catch(() => 0),
+      runDiscovery,
+      runApply: runApplicationTask,
+      ...overrides,
+    };
   }
 
   async run(): Promise<void> {
     log.info('worker_started', {
       workerId: this.workerId,
-      concurrency: this.concurrency,
+      concurrency: this.config.concurrency,
       provider: 'postgres_task_queue',
     });
 
@@ -176,24 +186,24 @@ export class TaskWorker {
     let lastReclaim = 0;
 
     while (!this.stopping) {
-      if (active >= this.concurrency) {
+      if (active >= this.config.concurrency) {
         await this.sleep(200);
         continue;
       }
 
       if (Date.now() - lastReclaim > 60_000) {
         lastReclaim = Date.now();
-        const reclaimed = await repo.reclaimExpiredTasks().catch(() => 0);
+        const reclaimed = await this.deps.reclaim();
         if (reclaimed > 0) log.warn('tasks_reclaimed', { count: reclaimed });
       }
 
-      const task = await repo.claimNextTask(this.workerId, this.leaseSeconds).catch((err) => {
+      const task = await this.deps.claim(this.workerId, this.config.leaseSeconds).catch((err) => {
         log.error('claim_failed', { error: err instanceof Error ? err.message : String(err) });
         return null;
       });
 
       if (!task) {
-        await this.sleep(this.pollMs);
+        await this.sleep(this.config.pollMs);
         continue;
       }
 
@@ -223,17 +233,17 @@ export class TaskWorker {
     const log2 = log.child({ taskId: task.id, userId: task.user_id, type: task.type });
     const heartbeat = setInterval(
       () => {
-        void repo.heartbeatTask(task.id, this.workerId, this.leaseSeconds).catch(() => undefined);
+        void this.deps.heartbeat(task.id, this.workerId, this.config.leaseSeconds).catch(() => undefined);
       },
-      Math.max(5000, Math.floor((this.leaseSeconds * 1000) / 3)),
+      Math.max(5000, Math.floor((this.config.leaseSeconds * 1000) / 3)),
     );
 
     try {
       if (task.type === 'discover') {
-        await runDiscovery(task);
-        await repo.finishTask({ taskId: task.id, workerId: this.workerId, status: 'succeeded' });
+        await this.deps.runDiscovery(task);
+        await this.deps.finish({ taskId: task.id, workerId: this.workerId, status: 'succeeded' });
       } else if (task.type === 'apply') {
-        await runApplicationTask(task, this.workerId);
+        await this.deps.runApply(task, this.workerId);
       } else {
         throw new Error(`Unsupported task type: ${task.type}`);
       }

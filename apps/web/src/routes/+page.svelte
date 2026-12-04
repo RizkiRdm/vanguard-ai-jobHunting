@@ -1,31 +1,47 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  onMount(async () => {
+  onMount(() => {
     // Check user preference for reduced motion
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
-    try {
-      const animeModule = (await import('animejs')) as unknown as {
-        default?: (params: unknown) => void;
-      };
-      const anime = animeModule.default || (animeModule as unknown as (params: unknown) => void);
-      if (typeof anime === 'function') {
-        anime({
-          targets: '.animate-fade-in',
-          opacity: [0, 1],
-          translateY: [16, 0],
-          delay: (el: unknown, i: number) => i * 120,
-          duration: 700,
-          easing: 'easeOutQuad',
-        });
+    const runAnimation = async () => {
+      try {
+        const animeModule = (await import('animejs')) as unknown as {
+          default?: (params: unknown) => void;
+        };
+        const anime = animeModule.default || (animeModule as unknown as (params: unknown) => void);
+        if (typeof anime === 'function') {
+          anime({
+            targets: '.animate-fade-in',
+            opacity: [0, 1],
+            translateY: [16, 0],
+            delay: (el: unknown, i: number) => i * 120,
+            duration: 700,
+            easing: 'easeOutQuad',
+          });
+        }
+      } catch {
+        // Fallback: Elements default to visible via CSS
       }
-    } catch {
-      // Fallback: Elements default to visible via CSS
+    };
+
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(() => void runAnimation(), { timeout: 1500 });
+    } else {
+      setTimeout(() => void runAnimation(), 100);
     }
   });
 </script>
+
+<svelte:head>
+  <title>Vanguard — Autonomous AI Job Hunting Assistant</title>
+  <meta
+    name="description"
+    content="Vanguard discovers real job vacancies, drafts applications with your resume, and fills forms under your explicit approval."
+  />
+</svelte:head>
 
 <div class="landing-page flex flex-col gap-24 py-8 sm:py-16">
   <!-- Hero Section -->

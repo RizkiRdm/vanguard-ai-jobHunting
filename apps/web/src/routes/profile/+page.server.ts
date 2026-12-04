@@ -5,7 +5,7 @@ import {
   type Profile,
   type ResumeUploadResponse,
 } from '@vanguard/contracts';
-import { callApi, unwrap } from '../../lib/server/api';
+import { callApi, toAction, unwrap } from '../../lib/server/api';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -56,7 +56,7 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(parsed.data),
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { saved: true };
   },
 
@@ -77,13 +77,13 @@ export const actions: Actions = {
       method: 'POST',
       body,
     });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { uploaded: true, extractedProfile: result.data.extractedProfile };
   },
 
   deleteResume: async ({ locals }) => {
     const result = await callApi(locals, '/resumes', { method: 'DELETE' });
-    if (!result.ok) return fail(result.status, { error: result.message });
+    if (!result.ok) return toAction(result);
     return { deleted: true };
   },
 };

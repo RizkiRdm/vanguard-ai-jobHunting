@@ -233,9 +233,8 @@ Deploy three things:
 2. The worker: `node_modules/.bin/tsx apps/server/src/worker.ts`
 3. The web app: `bun run build` then `node apps/web/build`
 
-Requirements: a host that keeps Node processes alive, at least 1 GB RAM for
-Chromium, and a writable directory for `.browser-state/` (or accept that sessions
-do not survive restarts). Set `WEB_ORIGIN` to the deployed frontend origin.
+Requirements: a host that keeps Node processes alive, and at least 1 GB RAM for
+Chromium (browser sessions are ephemeral and run in isolated contexts). Set `WEB_ORIGIN` to the deployed frontend origin.
 
 Nothing in this repository has been deployed yet. Treat deployment steps as
 instructions, not as verified results.

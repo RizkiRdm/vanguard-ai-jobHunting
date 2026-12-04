@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ok } from '@vanguard/contracts';
 import { requireAuth } from '../../middleware/auth.ts';
 import type { AppEnv } from '../../types.ts';
 import * as repo from '../jobs/repository.ts';
@@ -9,5 +10,5 @@ jobsRouter.use('*', requireAuth);
 
 jobsRouter.get('/', async (c) => {
   const jobs = await repo.listJobs(c.get('user').id);
-  return c.json({ status: 'success', data: jobs });
+  return c.json(ok(jobs));
 });

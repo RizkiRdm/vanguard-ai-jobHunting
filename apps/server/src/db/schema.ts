@@ -1,4 +1,4 @@
-import type { TaskStatus, TaskType } from '@vanguard/contracts';
+import type { Approval, TaskStatus, TaskType } from '@vanguard/contracts';
 import {
   bigint,
   date,
@@ -61,13 +61,7 @@ export const tasks = pgTable(
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
     result: jsonb('result').$type<Record<string, unknown>>(),
     error: text('error'),
-    approval: jsonb('approval').$type<{
-      reason?: string;
-      requested_at?: string;
-      approved_at?: string;
-      note?: string | null;
-      details?: Record<string, unknown>;
-    }>(),
+    approval: jsonb('approval').$type<Approval>(),
     attempts: integer('attempts').notNull().default(0),
     max_attempts: integer('max_attempts').notNull().default(3),
     worker_id: text('worker_id'),

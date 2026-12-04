@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ApplyRequest, DiscoverRequest, HitlAnswer } from '@vanguard/contracts';
+import { ApplyRequest, DiscoverRequest, HitlAnswer, ok } from '@vanguard/contracts';
 import { requireAuth } from '../../middleware/auth.ts';
 import { rateLimit } from '../../middleware/rateLimit.ts';
 import type { AppEnv } from '../../types.ts';
 import { listJobsByTask } from '../jobs/repository.ts';
+import * as repo from './repository.ts';
 import * as service from './service.ts';
 
 const uuid = z.string().uuid();
@@ -16,33 +17,33 @@ export const tasksRouter = new Hono<AppEnv>();
 tasksRouter.use('*', requireAuth);
 
 tasksRouter.get('/', async (c) => {
-  const tasks = await service.listUserTasks(c.get('user').id);
-  return c.json({ status: 'success', data: tasks });
+  const tasks = await repo.listTasks(c.get('user').id);
+  return c.json(ok(tasks));
 });
 
 tasksRouter.get('/:taskId', async (c) => {
   const { taskId } = TaskIdParams.parse(c.req.param());
   const task = await service.getUserTask(c.get('user').id, taskId);
-  return c.json({ status: 'success', data: task });
+  return c.json(ok(task));
 });
 
 tasksRouter.post('/discover', rateLimit({ scope: 'discover' }), async (c) => {
   const body = DiscoverRequest.parse(await c.req.json());
   const task = await service.createDiscoveryTask(c.get('user').id, body);
-  return c.json({ status: 'success', data: task }, 201);
+  return c.json(ok(task), 201);
 });
 
 tasksRouter.post('/apply', rateLimit({ scope: 'apply' }), async (c) => {
   const body = ApplyRequest.parse(await c.req.json());
   const task = await service.createApplyTask(c.get('user').id, body);
-  return c.json({ status: 'success', data: task }, 201);
+  return c.json(ok(task), 201);
 });
 
 tasksRouter.post('/:taskId/answer', async (c) => {
   const { taskId } = TaskIdParams.parse(c.req.param());
   const body = HitlAnswer.parse(await c.req.json());
   const task = await service.answerTask(c.get('user').id, taskId, { answer: body.answer });
-  return c.json({ status: 'success', data: task });
+  return c.json(ok(task));
 });
 
 tasksRouter.post('/:taskId/approve', async (c) => {
@@ -50,17 +51,17 @@ tasksRouter.post('/:taskId/approve', async (c) => {
   const raw = await c.req.text();
   const body = raw ? ApprovalBody.parse(JSON.parse(raw)) : {};
   const task = await service.approveUserTask(c.get('user').id, taskId, body.note);
-  return c.json({ status: 'success', data: task });
+  return c.json(ok(task));
 });
 
 tasksRouter.post('/:taskId/cancel', async (c) => {
   const { taskId } = TaskIdParams.parse(c.req.param());
   const task = await service.cancelUserTask(c.get('user').id, taskId);
-  return c.json({ status: 'success', data: task });
+  return c.json(ok(task));
 });
 
 tasksRouter.get('/:taskId/jobs', async (c) => {
   const { taskId } = TaskIdParams.parse(c.req.param());
   const jobs = await listJobsByTask(c.get('user').id, taskId);
-  return c.json({ status: 'success', data: jobs });
+  return c.json(ok(jobs));
 });

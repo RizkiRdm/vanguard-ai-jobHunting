@@ -31,6 +31,23 @@ interface HistoryEntry {
 
 const MAX_STEPS = 12;
 
+export interface DecideInput {
+  prompt: string;
+  userId: string;
+  imageBase64: string;
+}
+/** Produces the next page decision; tests inject a fake, production uses generateJson. */
+export type Decide = (input: DecideInput) => Promise<AiDecision>;
+
+const defaultDecide: Decide = (input) =>
+  generateJson({
+    prompt: input.prompt,
+    userId: input.userId,
+    schema: AiDecision,
+    imageBase64: input.imageBase64,
+    system: AGENT_SYSTEM_PROMPT,
+  });
+
 /**
  * Fills a job application form.
  *
@@ -39,7 +56,10 @@ const MAX_STEPS = 12;
  * task that was explicitly approved (and carries the captured submit selector)
  * reaches the actual submit click.
  */
-export async function runApplication(ctx: ApplicationContext): Promise<ApplicationOutcome> {
+export async function runApplication(
+  ctx: ApplicationContext,
+  decide: Decide = defaultDecide,
+): Promise<ApplicationOutcome> {
   const maxSteps = ctx.maxSteps ?? MAX_STEPS;
   const history: HistoryEntry[] = [];
 
@@ -76,12 +96,10 @@ export async function runApplication(ctx: ApplicationContext): Promise<Applicati
 
     let decision: AiDecision;
     try {
-      decision = await generateJson({
+      decision = await decide({
         prompt,
         userId: ctx.userId,
-        schema: AiDecision,
         imageBase64: screenshot.toString('base64'),
-        system: AGENT_SYSTEM_PROMPT,
       });
     } catch (error) {
       return {
