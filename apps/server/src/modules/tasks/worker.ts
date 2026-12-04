@@ -34,7 +34,9 @@ async function downloadResume(
 async function runDiscovery(task: Task): Promise<void> {
   const { query, limit } = parseDiscoveryPayload(task.payload);
 
-  const session = await openSession(task.user_id);
+  // Discovery only scrapes public search results; tolerate cert-name mismatches
+  // on the search hosts. Application tasks keep TLS verification.
+  const session = await openSession(task.user_id, { ignoreHTTPSErrors: true });
   try {
     const candidates = await searchJobs(session.page, query, limit);
     for (const candidate of candidates) {
@@ -233,7 +235,9 @@ export class TaskWorker {
     const log2 = log.child({ taskId: task.id, userId: task.user_id, type: task.type });
     const heartbeat = setInterval(
       () => {
-        void this.deps.heartbeat(task.id, this.workerId, this.config.leaseSeconds).catch(() => undefined);
+        void this.deps
+          .heartbeat(task.id, this.workerId, this.config.leaseSeconds)
+          .catch(() => undefined);
       },
       Math.max(5000, Math.floor((this.config.leaseSeconds * 1000) / 3)),
     );
