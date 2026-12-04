@@ -27,7 +27,10 @@
 
 <svelte:head>
   <title>Candidate Profile — Vanguard</title>
-  <meta name="description" content="Manage your candidate profile, resume upload, and AI autofill preferences." />
+  <meta
+    name="description"
+    content="Manage your candidate profile, resume upload, and AI autofill preferences."
+  />
 </svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-6">

@@ -13,7 +13,10 @@
 
 <svelte:head>
   <title>Dashboard — Vanguard</title>
-  <meta name="description" content="View task progress, active job searches, and human-in-the-loop approvals." />
+  <meta
+    name="description"
+    content="View task progress, active job searches, and human-in-the-loop approvals."
+  />
 </svelte:head>
 
 <h1 class="sr-only">Dashboard</h1>
@@ -55,7 +58,9 @@
           !
         </span>
         <div>
-          <h2 class="font-medium text-sm sm:text-base text-[var(--amber)] flex items-center gap-2 flex-wrap">
+          <h2
+            class="font-medium text-sm sm:text-base text-[var(--amber)] flex items-center gap-2 flex-wrap"
+          >
             Action needed: {waitingTasks.length}
             {waitingTasks.length === 1 ? 'task waiting for input' : 'tasks waiting for input'}
             <span class="badge badge-sm bg-[var(--amber)] text-black font-medium border-none"

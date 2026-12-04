@@ -67,11 +67,7 @@ export async function resumeTask(
   );
 }
 
-export async function approveTask(
-  taskId: string,
-  userId: string,
-  note?: string,
-): Promise<boolean> {
+export async function approveTask(taskId: string, userId: string, note?: string): Promise<boolean> {
   return selectFlag(
     sql`select public.approve_task(${taskId}, ${userId}, ${note ?? null}) as approve_task`,
     'approve_task',
@@ -151,7 +147,5 @@ export async function settleLlmTokens(
   reserved: number,
   used: number,
 ): Promise<void> {
-  await getDrizzle().execute(
-    sql`select public.settle_llm_tokens(${userId}, ${reserved}, ${used})`,
-  );
+  await getDrizzle().execute(sql`select public.settle_llm_tokens(${userId}, ${reserved}, ${used})`);
 }

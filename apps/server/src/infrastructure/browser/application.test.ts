@@ -31,13 +31,11 @@ function makeCtx(page: Page, over: Partial<ApplicationContext> = {}): Applicatio
 describe('runApplication approval gate', () => {
   it('parks at awaiting_approval and never clicks submit when unapproved', async () => {
     const { page, clicks } = fakePage();
-    const decide = vi.fn(
-      async (): Promise<AiDecision> => ({
-        action: 'ready_to_submit',
-        selector: '#submit',
-        thought: 'form filled',
-      }),
-    );
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'ready_to_submit',
+      selector: '#submit',
+      thought: 'form filled',
+    }));
 
     const outcome = await runApplication(makeCtx(page), decide);
 
@@ -68,9 +66,10 @@ describe('runApplication approval gate', () => {
 
   it('stops for user input without clicking anything', async () => {
     const { page, clicks } = fakePage();
-    const decide = vi.fn(
-      async (): Promise<AiDecision> => ({ action: 'await_user', reason: 'visa status?' }),
-    );
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'await_user',
+      reason: 'visa status?',
+    }));
 
     const outcome = await runApplication(makeCtx(page), decide);
 

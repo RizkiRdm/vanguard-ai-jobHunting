@@ -24,8 +24,7 @@ describe('TaskWorker loop with injected deps', () => {
   it('claims a discovery task, dispatches it, finishes succeeded', async () => {
     const events: string[] = [];
     let claims = 0;
-    let worker: TaskWorker;
-    worker = new TaskWorker('w-test', {
+    const worker = new TaskWorker('w-test', {
       config: { concurrency: 1, pollMs: 1, leaseSeconds: 30 },
       claim: async () => {
         if (claims++ > 0) {
