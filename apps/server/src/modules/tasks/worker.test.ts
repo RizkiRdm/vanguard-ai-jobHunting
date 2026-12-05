@@ -23,6 +23,7 @@ const fakeTask: Task = {
 describe('TaskWorker loop with injected deps', () => {
   it('claims a discovery task, dispatches it, finishes succeeded', async () => {
     const events: string[] = [];
+    const finishes: Array<{ status: string; result?: Record<string, unknown> }> = [];
     let claims = 0;
     const worker = new TaskWorker('w-test', {
       config: { concurrency: 1, pollMs: 1, leaseSeconds: 30 },
@@ -36,11 +37,13 @@ describe('TaskWorker loop with injected deps', () => {
       heartbeat: async () => true,
       finish: async (input) => {
         events.push(`finish:${input.status}`);
+        finishes.push({ status: input.status, result: input.result });
         return true;
       },
       reclaim: async () => 0,
       runDiscovery: async () => {
         events.push('discover');
+        return { found: 2, job_ids: ['job-1', 'job-2'] };
       },
       runApply: async () => {
         events.push('apply');
@@ -50,5 +53,8 @@ describe('TaskWorker loop with injected deps', () => {
     await worker.run();
 
     expect(events).toEqual(['discover', 'finish:succeeded']);
+    expect(finishes).toEqual([
+      { status: 'succeeded', result: { found: 2, job_ids: ['job-1', 'job-2'] } },
+    ]);
   });
 });

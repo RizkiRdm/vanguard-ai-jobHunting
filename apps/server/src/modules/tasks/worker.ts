@@ -31,7 +31,7 @@ async function downloadResume(
   };
 }
 
-async function runDiscovery(task: Task): Promise<void> {
+async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
   const { query, limit } = parseDiscoveryPayload(task.payload);
 
   // Discovery only scrapes public search results; tolerate cert-name mismatches
@@ -39,8 +39,9 @@ async function runDiscovery(task: Task): Promise<void> {
   const session = await openSession(task.user_id, { ignoreHTTPSErrors: true });
   try {
     const candidates = await searchJobs(session.page, query, limit);
+    const inserted: Array<{ id: string }> = [];
     for (const candidate of candidates) {
-      await insertJob({
+      const job = await insertJob({
         userId: task.user_id,
         taskId: task.id,
         sourceUrl: candidate.url,
@@ -49,8 +50,10 @@ async function runDiscovery(task: Task): Promise<void> {
         location: candidate.location,
         description: candidate.snippet,
       });
+      inserted.push(job);
     }
-    log.info('discovery_finished', { taskId: task.id, found: candidates.length });
+    log.info('discovery_finished', { taskId: task.id, found: inserted.length });
+    return { found: inserted.length, job_ids: inserted.map((job) => job.id) };
   } finally {
     await session.close();
   }
@@ -142,7 +145,7 @@ export interface TaskWorkerDeps {
     error?: string;
   }) => Promise<boolean>;
   reclaim: () => Promise<number>;
-  runDiscovery: (task: Task) => Promise<void>;
+  runDiscovery: (task: Task) => Promise<Record<string, unknown>>;
   runApply: (task: Task, workerId: string) => Promise<void>;
 }
 
@@ -244,8 +247,13 @@ export class TaskWorker {
 
     try {
       if (task.type === 'discover') {
-        await this.deps.runDiscovery(task);
-        await this.deps.finish({ taskId: task.id, workerId: this.workerId, status: 'succeeded' });
+        const result = await this.deps.runDiscovery(task);
+        await this.deps.finish({
+          taskId: task.id,
+          workerId: this.workerId,
+          status: 'succeeded',
+          result,
+        });
       } else if (task.type === 'apply') {
         await this.deps.runApply(task, this.workerId);
       } else {
