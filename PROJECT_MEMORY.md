@@ -58,7 +58,7 @@ apps/
         resumes/
         health/
       infrastructure/
-        ai/           # gemini.ts, prompts.ts (AiDecision Zod)
+        ai/           # models.ts, generate.ts, prompts.ts (AiDecision Zod)
         browser/      # session.ts, discovery.ts, application.ts
     scripts/migrate.ts  # Applies supabase/migrations/*.sql in order
 packages/contracts/  # Shared Zod schemas + types
@@ -171,7 +171,10 @@ bun run format:check
 - `SUPABASE_PUBLISHABLE_KEY` — `sb_publishable_...` (client-side, RLS-bound)
 - `SUPABASE_SECRET_KEY` — `sb_secret_...` (server-side, bypasses RLS)
 - `SUPABASE_JWKS_URL` — `https://<PROJECT>.supabase.co/auth/v1/.well-known/jwks.json`
-- `GEMINI_API_KEY` — Gemini API key
+- `GEMINI_API_KEY` — Google key, required only for `google:` models
+- `OPENAI_API_KEY` — OpenAI key, required only for `openai:` models
+- `ANTHROPIC_API_KEY` — Anthropic key, required only for `anthropic:` models
+- `AI_DECISION_MODEL` / `AI_EXTRACTION_MODEL` — `provider:model`, default `google:gemini-2.5-flash`
 
 **Web (validated at build/start by `apps/web/src/env.ts`):**
 

@@ -12,14 +12,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "ai": "latest",
+    "@ai-sdk/anthropic": "4.0.88",
     "@ai-sdk/google": "latest",
+    "@ai-sdk/openai": "4.0.102",
     "@hono/node-server": "latest",
     "@supabase/server": "^1.9.2",
     "@supabase/supabase-js": "latest",
     "@vanguard/contracts": "*",
+    "ai": "latest",
     "drizzle-orm": "^0.45.4",
     "hono": "latest",
+    "p-retry": "^9.0.0",
     "playwright": "latest",
     "postgres": "latest",
     "zod": "latest"

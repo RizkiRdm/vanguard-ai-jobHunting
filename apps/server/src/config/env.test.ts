@@ -3,14 +3,15 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { getEnv, parseEnv, REPO_ROOT_ENV, setEnv } from './env.ts';
 
-const REQUIRED = {
+const BASE = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'anon',
   SUPABASE_SECRET_KEY: 'service',
   SUPABASE_JWKS_URL: 'https://example.supabase.co/auth/v1/.well-known/jwks.json',
-  GEMINI_API_KEY: 'key',
 };
+
+const REQUIRED = { ...BASE, GEMINI_API_KEY: 'key' };
 
 describe('parseEnv', () => {
   it('applies safe defaults', () => {
@@ -19,6 +20,38 @@ describe('parseEnv', () => {
     expect(env.API_PORT).toBe(8000);
     expect(env.WORKER_CONCURRENCY).toBe(2);
     expect(env.BROWSER_HEADLESS).toBe(true);
+    expect(env.AI_DECISION_MODEL).toBe('google:gemini-2.5-flash');
+    expect(env.AI_EXTRACTION_MODEL).toBe('google:gemini-2.5-flash');
+  });
+
+  it('requires a key only for the configured provider', () => {
+    const openAiModels = {
+      AI_DECISION_MODEL: 'openai:gpt-5',
+      AI_EXTRACTION_MODEL: 'openai:gpt-5',
+    };
+    expect(parseEnv({ ...BASE, OPENAI_API_KEY: 'key', ...openAiModels }).AI_DECISION_MODEL).toBe(
+      'openai:gpt-5',
+    );
+    expect(() => parseEnv({ ...BASE, ...openAiModels })).toThrow(/OPENAI_API_KEY/);
+
+    const anthropicModels = {
+      AI_DECISION_MODEL: 'anthropic:claude',
+      AI_EXTRACTION_MODEL: 'anthropic:claude',
+    };
+    expect(
+      parseEnv({ ...BASE, ANTHROPIC_API_KEY: 'key', ...anthropicModels }).AI_EXTRACTION_MODEL,
+    ).toBe('anthropic:claude');
+    expect(() => parseEnv({ ...BASE, ...anthropicModels })).toThrow(/ANTHROPIC_API_KEY/);
+  });
+
+  it('rejects model strings without a supported provider', () => {
+    expect(() => parseEnv({ ...REQUIRED, AI_DECISION_MODEL: 'gemini-2.5-flash' })).toThrow(
+      /AI_DECISION_MODEL must be provider:model/,
+    );
+  });
+
+  it('does not accept the removed AI_MODEL variable', () => {
+    expect(() => parseEnv({ ...BASE, AI_MODEL: 'gemini-2.0-flash' })).toThrow(/GEMINI_API_KEY/);
   });
 
   it('fails fast when required values are missing', () => {

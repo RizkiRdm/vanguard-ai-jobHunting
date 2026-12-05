@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { generateJson } from '../ai/gemini.ts';
+import { generateJson } from '../ai/generate.ts';
 import { AiDecision, AGENT_SYSTEM_PROMPT } from '../ai/prompts.ts';
 import { logger } from '../../lib/logger.ts';
 
@@ -41,6 +41,7 @@ export type Decide = (input: DecideInput) => Promise<AiDecision>;
 
 const defaultDecide: Decide = (input) =>
   generateJson({
+    role: 'decision',
     prompt: input.prompt,
     userId: input.userId,
     schema: AiDecision,

@@ -31,29 +31,32 @@ Use `bun run test` for Vitest — `bun test` is a different runner.
 Server (`apps/server/src/config/env.ts`). Missing or malformed values abort startup
 with the field names listed. No value has a fallback secret.
 
-| Variable                    | Required | Default                 | Used for                                  |
-| --------------------------- | -------- | ----------------------- | ----------------------------------------- |
-| `NODE_ENV`                  | no       | `development`           | `development` \| `test` \| `production`   |
-| `LOG_LEVEL`                 | no       | `info`                  | `debug` \| `info` \| `warn` \| `error`    |
-| `DATABASE_URL`              | yes      | —                       | Postgres. Use the Supavisor pooler        |
-| `SUPABASE_URL`              | yes      | —                       | JWKS derivation, Storage client           |
-| `SUPABASE_PUBLISHABLE_KEY`  | yes      | —                       | Web sign-in (read by `apps/web` too)      |
-| `SUPABASE_SECRET_KEY`       | yes      | —                       | Storage, server only, bypasses RLS        |
-| `SUPABASE_JWKS_URL`         | yes      | —                       | Local access-token verification           |
-| `GEMINI_API_KEY`            | yes      | —                       | Google AI Studio key                      |
-| `AI_MODEL`                  | no       | `gemini-2.0-flash`      | Model id                                  |
-| `DAILY_TOKEN_BUDGET`        | no       | `1000000`               | Per-user daily token cap                  |
-| `API_PORT`                  | no       | `8000`                  | API listen port                           |
-| `API_BASE_URL`              | no       | `http://localhost:8000` | Where the web app sends API calls         |
-| `WEB_ORIGIN`                | no       | `http://localhost:5173` | The only allowed CORS origin              |
-| `RATE_LIMIT_MAX`            | no       | `30`                    | Requests per window per user and scope    |
-| `RATE_LIMIT_WINDOW_SECONDS` | no       | `60`                    | Fixed window length                       |
-| `WORKER_CONCURRENCY`        | no       | `2`                     | Tasks running at once, 1–8                |
-| `WORKER_POLL_MS`            | no       | `2000`                  | Idle poll interval, min 100               |
-| `TASK_LEASE_SECONDS`        | no       | `180`                   | Claim lease, min 30; heartbeat at a third |
-| `TASK_MAX_ATTEMPTS`         | no       | `3`                     | Attempts before a task fails, 1–10        |
-| `BROWSER_HEADLESS`          | no       | `true`                  | `false` shows the window                  |
-| `BROWSER_TIMEOUT_MS`        | no       | `30000`                 | Navigation and action timeout, min 1000   |
+| Variable                    | Required    | Default                   | Used for                                          |
+| --------------------------- | ----------- | ------------------------- | ------------------------------------------------- |
+| `NODE_ENV`                  | no          | `development`             | `development` \| `test` \| `production`           |
+| `LOG_LEVEL`                 | no          | `info`                    | `debug` \| `info` \| `warn` \| `error`            |
+| `DATABASE_URL`              | yes         | —                         | Postgres. Use the Supavisor pooler                |
+| `SUPABASE_URL`              | yes         | —                         | JWKS derivation, Storage client                   |
+| `SUPABASE_PUBLISHABLE_KEY`  | yes         | —                         | Web sign-in (read by `apps/web` too)              |
+| `SUPABASE_SECRET_KEY`       | yes         | —                         | Storage, server only, bypasses RLS                |
+| `SUPABASE_JWKS_URL`         | yes         | —                         | Local access-token verification                   |
+| `GEMINI_API_KEY`            | conditional | —                         | Required when a `google:` model is configured     |
+| `OPENAI_API_KEY`            | conditional | —                         | Required when an `openai:` model is configured    |
+| `ANTHROPIC_API_KEY`         | conditional | —                         | Required when an `anthropic:` model is configured |
+| `AI_DECISION_MODEL`         | no          | `google:gemini-2.5-flash` | Decision model as `provider:model`                |
+| `AI_EXTRACTION_MODEL`       | no          | `google:gemini-2.5-flash` | Resume extraction model as `provider:model`       |
+| `DAILY_TOKEN_BUDGET`        | no          | `1000000`                 | Per-user daily token cap                          |
+| `API_PORT`                  | no          | `8000`                    | API listen port                                   |
+| `API_BASE_URL`              | no          | `http://localhost:8000`   | Where the web app sends API calls                 |
+| `WEB_ORIGIN`                | no          | `http://localhost:5173`   | The only allowed CORS origin                      |
+| `RATE_LIMIT_MAX`            | no          | `30`                      | Requests per window per user and scope            |
+| `RATE_LIMIT_WINDOW_SECONDS` | no          | `60`                      | Fixed window length                               |
+| `WORKER_CONCURRENCY`        | no          | `2`                       | Tasks running at once, 1–8                        |
+| `WORKER_POLL_MS`            | no          | `2000`                    | Idle poll interval, min 100                       |
+| `TASK_LEASE_SECONDS`        | no          | `180`                     | Claim lease, min 30; heartbeat at a third         |
+| `TASK_MAX_ATTEMPTS`         | no          | `3`                       | Attempts before a task fails, 1–10                |
+| `BROWSER_HEADLESS`          | no          | `true`                    | `false` shows the window                          |
+| `BROWSER_TIMEOUT_MS`        | no          | `30000`                   | Navigation and action timeout, min 1000           |
 
 Web (`apps/web/src/env.ts`, also read at build time): `SUPABASE_URL` (public),
 `SUPABASE_PUBLISHABLE_KEY` (public), `API_BASE_URL` (server-side only).

@@ -4,7 +4,7 @@ import {
   RESUME_MIME,
   type ProfileUpdate,
 } from '@vanguard/contracts';
-import { generateJson } from '../../infrastructure/ai/gemini.ts';
+import { generateJson } from '../../infrastructure/ai/generate.ts';
 import {
   ResumeProfileExtraction,
   RESUME_PARSE_SYSTEM_PROMPT,
@@ -73,6 +73,7 @@ export async function uploadResume(
   try {
     const base64 = Buffer.from(bytes).toString('base64');
     const extracted = await generateJson({
+      role: 'extraction',
       prompt: 'Extract candidate profile details from this resume document.',
       system: RESUME_PARSE_SYSTEM_PROMPT,
       schema: ResumeProfileExtraction,
