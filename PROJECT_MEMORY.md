@@ -1,6 +1,6 @@
 # Vanguard AI Job Hunting — Project Memory
 
-**Last updated:** 2026-12-04 | **Commit:** `4aaf0e5` (main) | **Branch:** main
+**Last updated:** 2026-12-05 | **Commit:** `84ff800` (main) | **Branch:** main (only remote branch)
 
 ---
 
@@ -8,25 +8,25 @@
 
 Vanguard is an AI job hunting assistant that discovers real job listings, prepares application materials, and fills in application forms in a browser. **Never submits without explicit user approval.**
 
-**Status:** Active Development — Roadmap plan approved (`docs/vanguard-implementation-plan-g-2026-11-18-approved.md`). All 7 roadmap issues (#88, #89, #90, #91, #92, #93, #94) resolved, verified, and closed.
+**Status:** Active Development — Roadmap issues #88-#94 closed. AI model router and discovery-result fix are on `main`. Open audit/UX issues #95-#104.
 
 ---
 
 ## Stack (Locked)
 
-| Layer       | Technology                                                                      |
-| ----------- | ------------------------------------------------------------------------------- |
-| Frontend    | SvelteKit 3 + Svelte 5 + TypeScript                                             |
-| API         | Hono on Node.js 22+                                                             |
-| Browser     | Playwright (Chromium)                                                           |
-| Database    | Supabase PostgreSQL (Postgres 16)                                               |
-| Auth        | Supabase Auth (JWT verification via `@supabase/server` + JWKS)                  |
-| Storage     | Supabase Storage (private `resumes` bucket, 10 MB, PDF only)                    |
-| Query Layer | Drizzle ORM over `postgres.js` (SQL remains authoritative)                      |
-| Migrations  | Plain SQL in `supabase/migrations/` applied via `bun run db:migrate`            |
-| AI          | Gemini via Vercel AI SDK (`@ai-sdk/google`) with JSON validation + token budget |
-| Contracts   | Zod in `packages/contracts` (shared server/web)                                 |
-| Testing     | Vitest (unit), integration tests need `TEST_DATABASE_URL`                       |
+| Layer       | Technology                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| Frontend    | SvelteKit 3 + Svelte 5 + TypeScript                                                                          |
+| API         | Hono on Node.js 22+                                                                                          |
+| Browser     | Playwright (Chromium)                                                                                        |
+| Database    | Supabase PostgreSQL (Postgres 16)                                                                            |
+| Auth        | Supabase Auth (JWT verification via `@supabase/server` + JWKS)                                               |
+| Storage     | Supabase Storage (private `resumes` bucket, 10 MB, PDF only)                                                 |
+| Query Layer | Drizzle ORM over `postgres.js` (SQL remains authoritative)                                                   |
+| Migrations  | Plain SQL in `supabase/migrations/` applied via `bun run db:migrate`                                         |
+| AI          | Vercel AI SDK with Google/OpenAI/Anthropic providers, role-based model router, JSON validation, token budget |
+| Contracts   | Zod in `packages/contracts` (shared server/web)                                                              |
+| Testing     | Vitest (unit), integration tests need `TEST_DATABASE_URL`                                                    |
 
 ---
 
@@ -86,9 +86,11 @@ docs/
 - ✅ Function grants: `anon` blocked, `service_role` allowed, `search_path` pinned
 - ✅ Private `resumes` bucket (PDF, 10 MB)
 - ✅ Task queue: atomic claim (`SKIP LOCKED`), leases, heartbeat, reclaim, retry, approval gate
-- ✅ Browser automation (Playwright): per-user contexts, `.browser-state/` (0700/0600), no CDP exposure
+- ✅ Browser automation (Playwright): fresh ephemeral context per task, no CDP exposure
 - ✅ AI: `generateJson` with Zod validation, token reservation + settlement, budget 429
-- ✅ CI workflow updated: Postgres service container + local-stub.sql for integration tests (TEST_DATABASE_URL set)
+- ✅ AI model router (`1d0b289`): `models.ts` resolves `provider:model` for decision/extraction roles; Google/OpenAI/Anthropic providers; `generate.ts` adds bounded p-retry for transient failures
+- ✅ Discovery result fix (`84ff800`): worker now returns `{ found, job_ids }` and stores it on success; regression test added
+- ✅ CI workflow: Bun install, Postgres service, local-stub schema, `bun run check`; runs on push/PR to `main`
 - ✅ SvelteKit web: login, profile, resume upload, task list/detail, discovery/apply forms, polling
 - ✅ Shared contracts (`packages/contracts`)
 - ✅ Documentation rewrite (Diátaxis): README, SETUP, ARCHITECTURE, REFERENCE, AUDIT, AGENTS
@@ -103,30 +105,30 @@ docs/
 - ✅ **#94 (2026-11-19, `6a87dd9`)**: Public responsive landing page at `/` — built with DaisyUI + Anime.js micro-interactions, responsive mobile/tablet/desktop layouts, strict human-in-the-loop guarantee banner, `prefers-reduced-motion` compliance.
 - ✅ **#91 (2026-11-20, `4aaf0e5`)**: Resume upload AI auto-population & dynamic UI states — multimodal Gemini extraction directly from uploaded PDF resume buffer, schema extraction with validation, profile auto-merge preserving existing user data, dynamic upload progress state machine (`idle` -> `uploading` -> `parsing` -> `success`), and mobile-first responsive DaisyUI controls.
 - ✅ **#92 (2026-11-20, `4aaf0e5`)**: Human-in-the-loop task notifications & resumption — mobile-first dashboard attention banner with direct "Answer & Resume" and "Review & Approve" actions, task view auto-polling every 3s, responsive interactive HITL card with optimistic submission states and submission payload review.
-- ✅ Latest checks (2026-11-20): `bun run check` (typecheck + svelte-check with 0 warnings, lint, format:check, test with 29 passed / 4 DB skipped, and full production build) all pass.
+- ✅ Latest checks (2026-12-05): `bun run check` passed (typecheck, lint, format:check, tests, production build); `graphify update .` passed.
 - ✅ Roadmap Plan: `docs/vanguard-implementation-plan-g-2026-11-18-approved.md` completed.
-- ✅ Git: `main` at `4aaf0e5`.
+- ✅ Git: `main` at `84ff800`; `origin/main` is the only remote branch.
 
 ---
 
 ## Critical Blockers / Unverified
 
-| Area                        | Blocker                                                                                                                                                                         | Resolution Needed                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Credentials**             | Real `SUPABASE_SECRET_KEY`, DB password, publishable key were in `.env.example` locally (never committed, now placeholders)                                                     | Rotate `SUPABASE_SECRET_KEY` in dashboard                                                    |
-| **Wrong project residue**   | Empty `resumes` bucket on `orjicvxvqrvrazazclha` (cannot delete via SQL, `storage.protect_delete`)                                                                              | Delete in that project's dashboard → Storage                                                 |
-| **Auth E2E**                | Only 401 path verified; no real signed-in user token tested. #85 improved messaging/docs but confirm-email toggle not reproduced on a live/local Supabase instance in this env. | Sign up/in via `/login`, call `/tasks` with real token; verify confirm-email on/off behavior |
-| **Cross-account isolation** | Not tested at runtime                                                                                                                                                           | Second account cannot read first's task/resume (expect 404)                                  |
-| **Cloud promotion**         | Documented as explicit/reviewed; not executed                                                                                                                                   | Apply migrations to hosted project via `DATABASE_URL=<pooler> bun run db:migrate` when ready |
-| **DB integration tests**    | 4 tests skipped (need `TEST_DATABASE_URL`)                                                                                                                                      | Run against real DB or decide CI strategy                                                    |
-| **Discover task**           | Never run against live DuckDuckGo + Gemini                                                                                                                                      | One end-to-end: queued → running → succeeded                                                 |
-| **Apply task**              | Never run to approval gate                                                                                                                                                      | One end-to-end: stops at `waiting_for_user`, approve re-queues with `submit_selector`        |
-| **Token budget**            | 429 path not tested live                                                                                                                                                        | Exceed `DAILY_TOKEN_BUDGET`, confirm 429 + `llm_usage_log` entry                             |
-| **Playwright**              | Chromium launch + `.browser-state/` perms not verified on target                                                                                                                | `node_modules/.bin/playwright install --with-deps chromium`                                  |
-| **CI**                      | Never ran on GitHub Actions for current state                                                                                                                                   | Push/confirm typecheck/lint/format/test/build pass                                           |
-| **Deployment**              | No host chosen for long-lived Node + Chromium                                                                                                                                   | Decide before any deploy work                                                                |
-| **Repo hygiene**            | Unrelated dirty/untracked files remain; repo-wide `prettier --check .` fails on them                                                                                            | Clean/format or scope format checks in CI intentionally                                      |
-| **Browser automation**      | Not tested with real CAPTCHA/MFA/rate-limit bypass scenarios                                                                                                                    | Not required unless user requests; maintain strict separation                                |
+| Area                        | Blocker                                                                                                                      | Resolution Needed                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Credentials**             | Real `SUPABASE_SECRET_KEY`, DB password, publishable key were in `.env.example` locally (never committed, now placeholders)  | Rotate `SUPABASE_SECRET_KEY` in dashboard                                                    |
+| **Wrong project residue**   | Empty `resumes` bucket on `orjicvxvqrvrazazclha` (cannot delete via SQL, `storage.protect_delete`)                           | Delete in that project's dashboard → Storage                                                 |
+| **Auth E2E**                | Manual email/password login and task page checked; no automated Playwright auth test and no live confirm-email reproduction. | Add Playwright smoke suite (#102); verify confirm-email on/off behavior                      |
+| **Cross-account isolation** | Not tested at runtime                                                                                                        | Second account cannot read first's task/resume (expect 404)                                  |
+| **Cloud promotion**         | Documented as explicit/reviewed; not executed                                                                                | Apply migrations to hosted project via `DATABASE_URL=<pooler> bun run db:migrate` when ready |
+| **DB integration tests**    | Local runs skip integration tests without `TEST_DATABASE_URL`; CI supplies it.                                               | Confirm the first GitHub Actions run passes                                                  |
+| **Discover task**           | Existing task opened; worker fix not re-run against live DuckDuckGo + provider.                                              | One end-to-end: queued → running → succeeded with `{ found, job_ids }`                       |
+| **Apply task**              | Never run to approval gate                                                                                                   | One end-to-end: stops at `waiting_for_user`, approve re-queues with `submit_selector`        |
+| **Token budget**            | 429 path not tested live; retried attempts are not counted (#96)                                                             | Fix #96, then exceed `DAILY_TOKEN_BUDGET` and confirm 429 + `llm_usage_log`                  |
+| **Playwright**              | Chromium launch not verified in CI; browser download skipped there.                                                          | Run `playwright install --with-deps chromium` when E2E starts (#102)                         |
+| **CI**                      | Workflow updated; not yet run on GitHub Actions for current `main`.                                                          | Confirm first run passes on push                                                             |
+| **Deployment**              | No host chosen for long-lived Node + Chromium                                                                                | Decide before any deploy work                                                                |
+| **Repo hygiene**            | Pre-existing untracked screenshots and `.github/hooks/` remain.                                                              | Remove or ignore intentionally; do not blind-add                                             |
+| **Browser automation**      | Not tested with real CAPTCHA/MFA/rate-limit bypass scenarios                                                                 | Not required unless user requests; maintain strict separation                                |
 
 ---
 
@@ -139,7 +141,7 @@ docs/
 5. **Approval gate** — AI action `ready_to_submit` NEVER clicks. Task parks via `request_approval`; only explicit user `approve` re-queues, then worker clicks captured `submit_selector`.
 6. **No fabricated data** — Discovery scrapes DuckDuckGo HTML; empty results = honest empty state.
 7. **Service role bypasses RLS** — Every repository query filters on `user_id` explicitly. RLS is a backstop.
-8. **`.browser-state/` = credentials** — Gitignored, never served, never logged. Sessions are ephemeral, isolated per task.
+8. **Browser sessions are ephemeral** — Each task launches a fresh context; no cookies or storage state are written to disk, served, or logged.
 
 ---
 
@@ -171,10 +173,11 @@ bun run format:check
 - `SUPABASE_PUBLISHABLE_KEY` — `sb_publishable_...` (client-side, RLS-bound)
 - `SUPABASE_SECRET_KEY` — `sb_secret_...` (server-side, bypasses RLS)
 - `SUPABASE_JWKS_URL` — `https://<PROJECT>.supabase.co/auth/v1/.well-known/jwks.json`
-- `GEMINI_API_KEY` — Google key, required only for `google:` models
-- `OPENAI_API_KEY` — OpenAI key, required only for `openai:` models
-- `ANTHROPIC_API_KEY` — Anthropic key, required only for `anthropic:` models
-- `AI_DECISION_MODEL` / `AI_EXTRACTION_MODEL` — `provider:model`, default `google:gemini-2.5-flash`
+- `GEMINI_API_KEY` — Google key, required only for `google:` provider:model
+- `OPENAI_API_KEY` — OpenAI key, required only for `openai:` provider:model
+- `ANTHROPIC_API_KEY` — Anthropic key, required only for `anthropic:` provider:model
+- `AI_DECISION_MODEL` — `provider:model`, default `google:gemini-2.5-flash`
+- `AI_EXTRACTION_MODEL` — `provider:model`, default `google:gemini-2.5-flash`
 
 **Web (validated at build/start by `apps/web/src/env.ts`):**
 
@@ -186,15 +189,26 @@ bun run format:check
 
 ## Open GitHub Issues
 
-- **None** — All 7 roadmap issues (#88, #89, #90, #91, #92, #93, #94) are completed, verified, and closed.
-- Resolved in this cycle:
-  - #88 (`b6429cd`): DuckDuckGo TLS cert fix
-  - #93 (`6a87dd9`): UI standardization (Tailwind CSS v4 & DaisyUI v5, PasswordInput, accessibility)
-  - #89 (`6a87dd9`): Routing restructure (`/` landing page, `/dashboard` app home, auth guard)
+- **None** — All 7 roadmap issues (#88-#94) are completed, verified, and closed.
+- In this cycle:
+  - #88 (`b6429cd`): DuckDuckGo TLS cert navigation error fixed
+  - #89 (`6a87dd9`): Routing restructure and auth guard
   - #90 (`6a87dd9`): Google OAuth + email/password login flow
-  - #94 (`6a87dd9`): Responsive landing page with Anime.js animations
-  - #91 (`4aaf0e5`): Resume upload AI autofill & dynamic UI upload states
+  - #91 (`4aaf0e5`): Resume upload AI auto-population & dynamic UI states
   - #92 (`4aaf0e5`): Human-in-the-loop task notifications & resumption
+  - #93 (`6a87dd9`): UI standardization (Tailwind CSS v4 & DaisyUI v5, accessibility)
+  - #94 (`6a87dd9`): Public responsive landing page
+- New audit items (#95-#104):
+  - #95: Skip retried attempts against token budget
+  - #96: p-retry actual retry behavior test
+  - #97: Make legacy `AI_MODEL` visible instead of silently ignored
+  - #98: Task detail show discovery result summary
+  - #99: Forgot-password and inline validation for login
+  - #100: Reduce landing page main-thread blocking
+  - #101: Playwright E2E smoke suite for auth and task pages
+  - #102: Worker distinguish legacy null results from empty results
+  - #103: Discovery retry/backoff and selector fallback
+  - #104: UI standardization updates
 
 ---
 
@@ -211,13 +225,13 @@ bun run format:check
 ## Next Session: Start Here
 
 1. Read `PROJECT_MEMORY.md` and `AGENTS.md`.
-2. Baseline checks: `bun run check` (expect all green; 29 unit tests pass, 4 DB integration tests skipped without `TEST_DATABASE_URL`).
-3. Next steps / roadmap extensions:
+2. Baseline checks: `bun run check`.
+3. Next steps:
+   - Confirm the first GitHub Actions run on `main`.
+   - Close open audit items #95-#104 in order.
    - End-to-end live testing with real credentials (live DuckDuckGo scrape + Gemini live runs, live browser apply flow).
    - Local Supabase setup verification (`supabase start` and clean rebuild against local instance).
-   - Token budget 429 live verification.
    - Production deployment strategy for long-lived Node API, worker, and Chromium containers.
-4. Commit and verify incrementally.
 
 ---
 
@@ -227,7 +241,7 @@ bun run format:check
 - Don't fabricate job listings, employers, or application results
 - Don't add Redis, message brokers, second ORMs, or second UI frameworks
 - Don't bypass CAPTCHA, MFA, or rate limits on external sites
-- Don't expose service-role key, Playwright objects, or `.browser-state/` to client
+- Don't expose service-role key, Playwright objects, or browser session data to client
 - Don't put tokens in URLs; session cookies stay HttpOnly
 - Don't use `drizzle-kit push` or `drizzle-kit migrate` for schema changes
 - Don't edit applied migrations; add new ones

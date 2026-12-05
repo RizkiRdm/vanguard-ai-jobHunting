@@ -27,6 +27,12 @@ Stack: SvelteKit + Svelte 5 (web) · Hono on Node.js (API + worker) · Playwrigh
 (browser automation) · Supabase Postgres, Auth and private Storage · Zod
 contracts · TypeScript strict. Node >= 22.
 
+AI: Vercel AI SDK with provider-agnostic model router. `infrastructure/ai/models.ts`
+resolves `provider:model` strings for `decision`/`extraction` roles using Google,
+OpenAI, and Anthropic providers. `infrastructure/ai/generate.ts` runs `generateText`
+with bounded p-retry for transient failures. Only one provider key is required per
+provider actually used.
+
 ## 2. Repository map
 
 ```
@@ -40,7 +46,7 @@ apps/server/
   src/worker.ts           worker entry point
   src/app.ts              Hono app factory: middleware, mounts, CORS
   src/modules/<domain>/   routes.ts → service.ts → repository.ts
-  src/infrastructure/     ai/ (Gemini + prompts), browser/ (Playwright)
+  src/infrastructure/     ai/ (models.ts, generate.ts, prompts.ts), browser/ (Playwright)
   src/config/env.ts       Zod env validation, fail-fast
   src/lib/                db (Drizzle over postgres.js), logger (redacting), errors
   src/db/schema.ts        typed mirror of the SQL migrations (query types only)
