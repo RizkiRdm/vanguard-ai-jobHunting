@@ -50,8 +50,19 @@ describe('parseEnv', () => {
     );
   });
 
-  it('does not accept the removed AI_MODEL variable', () => {
-    expect(() => parseEnv({ ...BASE, AI_MODEL: 'gemini-2.0-flash' })).toThrow(/GEMINI_API_KEY/);
+  it('rejects an empty model id but accepts a full provider:model', () => {
+    expect(() => parseEnv({ ...REQUIRED, AI_DECISION_MODEL: 'google:' })).toThrow(
+      /AI_DECISION_MODEL must be provider:model/,
+    );
+    expect(
+      parseEnv({ ...REQUIRED, AI_DECISION_MODEL: 'google:gemini-2.5-flash' }).AI_DECISION_MODEL,
+    ).toBe('google:gemini-2.5-flash');
+  });
+
+  it('rejects the removed AI_MODEL variable', () => {
+    expect(() => parseEnv({ ...REQUIRED, AI_MODEL: 'gemini-2.0-flash' })).toThrow(
+      /AI_MODEL has been removed.*AI_DECISION_MODEL.*AI_EXTRACTION_MODEL/,
+    );
   });
 
   it('fails fast when required values are missing', () => {

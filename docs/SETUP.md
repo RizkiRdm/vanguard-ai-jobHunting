@@ -58,6 +58,10 @@ Fill in:
 | `API_BASE_URL`             | You                                                         | `http://localhost:8000` locally, the API origin in production                                                                                            |
 | `WEB_ORIGIN`               | You                                                         | Must match the frontend origin exactly, it drives CORS                                                                                                   |
 
+The legacy `AI_MODEL` variable is removed and is no longer read. Set
+`AI_DECISION_MODEL` and `AI_EXTRACTION_MODEL` instead; startup fails if `AI_MODEL`
+is still present.
+
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are also read by the web app (marked
 `public: true` in `apps/web/src/env.ts`), so the browser can sign in. Every other
 value stays server-side.

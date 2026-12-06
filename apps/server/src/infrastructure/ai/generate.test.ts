@@ -101,4 +101,26 @@ describe('generateJson', () => {
     expect(shouldRetry?.({ error: new TypeError('network') })).toBe(true);
     expect(shouldRetry?.({ error: new Error('other') })).toBe(false);
   });
+
+  it('retries with real p-retry and charges the failed attempt', async () => {
+    vi.resetModules();
+    vi.doUnmock('p-retry');
+    const { generateJson: realGenerateJson } = await import('./generate.ts');
+
+    const rateLimited = Object.assign(new Error('rate limited'), { statusCode: 429 });
+    mocks.generateText.mockRejectedValueOnce(rateLimited).mockResolvedValueOnce({
+      output: { ok: true },
+      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    });
+
+    const result = await realGenerateJson({ ...options, role: 'decision' });
+
+    expect(result).toEqual({ ok: true });
+    expect(mocks.generateText).toHaveBeenCalledTimes(2);
+    // 15 measured tokens plus one failed attempt's 4_000-token reservation.
+    expect(mocks.settle).toHaveBeenCalledWith('user-1', 4_000, 4_015);
+    expect(mocks.insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ total_tokens: 4_015 }),
+    );
+  });
 });
