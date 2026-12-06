@@ -205,6 +205,19 @@ bun run check     # typecheck → lint → format:check → test → build
 runs. The database integration tests skip when `TEST_DATABASE_URL` is unset; `doctor`
 states that explicitly.
 
+### Browser smoke tests
+
+```bash
+bunx playwright install chromium   # once per machine
+bun run test:e2e                   # starts both dev servers, runs e2e/*.spec.ts
+```
+
+`test:e2e` boots `dev:server` and `dev:web` itself and reuses servers already
+running. It covers the landing page, login form validation and reset, the
+signed-out redirect guard, and the API health endpoint. CI runs `bun run check`
+only; wire `bun run test:e2e` into CI separately if you want the browser gate
+there.
+
 Runtime checks:
 
 ```bash

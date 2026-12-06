@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import StatusBadge from '../../../lib/components/StatusBadge.svelte';
+  import { describeTaskResult } from './task-result';
 
   let { data, form } = $props();
 
@@ -11,6 +12,7 @@
   const live = $derived(
     task.status === 'queued' || task.status === 'running' || task.status === 'waiting_for_user',
   );
+  const resultSummary = $derived(describeTaskResult(task.result, task.status));
 
   let isSubmitting = $state(false);
 
@@ -456,6 +458,42 @@
           </li>
         {/each}
       </ul>
+    </section>
+  {/if}
+
+  <!-- Result Summary -->
+  {#if resultSummary.kind === 'no_result'}
+    <section
+      class="bg-[var(--graphite)] border border-[var(--hairline)] rounded-2xl p-5 md:p-6 shadow-sm"
+    >
+      <p class="text-sm text-[var(--fog)]">No result recorded for this legacy task.</p>
+    </section>
+  {:else if resultSummary.kind === 'discovery_empty'}
+    <section
+      class="bg-[var(--graphite)] border border-[var(--hairline)] rounded-2xl p-5 md:p-6 shadow-sm space-y-2"
+    >
+      <h2 class="text-base font-semibold text-[var(--snow)]">Discovery Result</h2>
+      <p class="text-sm text-[var(--fog)]">Discovery ran and found 0 jobs.</p>
+    </section>
+  {:else if resultSummary.kind === 'discovery'}
+    <section
+      class="bg-[var(--graphite)] border border-[var(--hairline)] rounded-2xl p-5 md:p-6 shadow-sm space-y-3"
+    >
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-[var(--snow)]">Discovery Result</h2>
+        <span class="badge badge-sm badge-info font-mono">{resultSummary.found}</span>
+      </div>
+      <p class="text-sm text-[var(--fog)]">
+        Found {resultSummary.found}
+        {resultSummary.found === 1 ? 'job' : 'jobs'}.
+      </p>
+      {#if resultSummary.jobIds.length > 0}
+        <ul class="text-xs font-mono text-[var(--steel)] space-y-0.5">
+          {#each resultSummary.jobIds as jobId (jobId)}
+            <li>{jobId}</li>
+          {/each}
+        </ul>
+      {/if}
     </section>
   {/if}
 
