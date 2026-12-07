@@ -70,6 +70,7 @@ bun run worker            # background task worker
 
 Checks: `bun run check` (typecheck → lint → format:check → test → build, same as CI)
 and `bun run doctor` (environment diagnostic). Both must pass before you call work done.
+Web or auth changes also run `bun run test:e2e`; it boots both dev servers itself.
 
 ## 4. Architecture rules
 
@@ -169,11 +170,25 @@ These have all cost time before. Check them first when something behaves oddly.
   below the longest browser step or two workers can own one task.
 - **Browser sessions are ephemeral.** Browser contexts launch fresh per task;
   no session cookies or storage state are saved to disk.
-- **DuckDuckGo HTML search is a scrape.** Selectors can change; when discovery
-  returns nothing, check `searchJobs` before blaming the AI.
-- **Routing structure:** `/` is the public marketing landing page (with Anime.js
-  micro-animations); the authenticated user app lives at `/dashboard`. `PUBLIC_PATHS`
-  in `apps/web/src/hooks.server.ts` allows `/`, `/login`, and `/auth/callback`.
+- **DuckDuckGo HTML search is a scrape.** `searchJobs` retries transient
+  429/5xx navigation and falls back across `RESULT_SELECTORS`; when discovery
+  still returns nothing, check that function before blaming the AI.
+- **Routing structure:** `/` is the public marketing landing page; the
+  authenticated user app lives at `/dashboard`. `PUBLIC_PATHS` in
+  `apps/web/src/hooks.server.ts` allows `/`, `/login`, and `/auth/callback`.
+- **The landing page ships no client JS.** `apps/web/src/routes/+page.ts` sets
+  `csr = false`; the fade-in is CSS keyframes in `app.css`. Do not reintroduce a
+  hydration-only animation library there.
+- **E2E clicks wait for hydration.** The root layout sets `data-hydrated` on
+  mount; specs use `gotoHydrated` from `e2e/nav.ts` so a click never lands before
+  Svelte attaches handlers.
+- **`AI_MODEL` is rejected at startup.** Only `AI_DECISION_MODEL` and
+  `AI_EXTRACTION_MODEL` with a non-empty `provider:model` pass `env.ts`.
+- **Failed AI retry attempts are charged.** `generateJson` settles
+  `totalTokens + failedAttempts * 4000`, so retries cannot bypass the daily budget.
+- **Legacy task results are `null`.** `apps/web/src/routes/tasks/[id]/task-result.ts`
+  maps null to an explicit legacy label, zero jobs to an honest empty state, and
+  `{found, job_ids}` to the summary.
 - **Gemini multimodal PDF extraction:** Gemini handles raw PDF base64 buffers directly
   (`application/pdf`) via `@ai-sdk/google` without external PDF parsing libraries.
 - **Task status polling:** The task detail page auto-polls every 3s while a task is in
@@ -187,8 +202,9 @@ These have all cost time before. Check them first when something behaves oddly.
    from memory of the Python version; it is gone (see `docs/AUDIT.md`).
 2. State assumptions. If the request is ambiguous or touches security, ask.
 3. Make the smallest change that fully works, including callers, tests and docs.
-4. Verify with `bun run check` (and `bun run doctor` when the environment is suspect).
-   A change is not done because it compiles.
+4. Verify with `bun run check`, plus `bun run test:e2e` for web/auth changes and
+   `bun run doctor` when the environment is suspect. A change is not done because
+   it compiles.
 5. Report exactly what you ran and what you did not verify. Never claim a deployed,
    live-browser or third-party result you have not observed.
 
@@ -236,7 +252,7 @@ Conventional Commits, lowercase, imperative mood, no trailing period:
 
 - Allowed types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`, `revert`.
 - Add a body only when the _why_ is not obvious from the subject. Never restate the diff.
-- Scopes in use: `web`, `server`, `worker`, `contracts`, `db`, `auth`, `ai`, `browser`, `docs`.
+- Scopes in use: `web`, `server`, `worker`, `contracts`, `db`, `auth`, `ai`, `browser`, `e2e`, `docs`.
 - Refer to issue numbers when the change belongs to one: `feat(web): add hitl alerts (#92)`.
 
 ### Versioning and tags — SemVer

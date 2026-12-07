@@ -1,6 +1,6 @@
 # Vanguard AI Job Hunting — Project Memory
 
-**Last updated:** 2026-12-05 | **Commit:** `84ff800` (main) | **Branch:** main (only remote branch)
+**Last updated:** 2026-12-07 | **Commit:** `a3c4143` (main) | **Branch:** main (only local and remote branch)
 
 ---
 
@@ -8,7 +8,7 @@
 
 Vanguard is an AI job hunting assistant that discovers real job listings, prepares application materials, and fills in application forms in a browser. **Never submits without explicit user approval.**
 
-**Status:** Active Development — Roadmap issues #88-#94 closed. AI model router and discovery-result fix are on `main`. Open audit/UX issues #95-#104.
+**Status:** Active Development — Roadmap issues #88-#94 closed. Audit/UX batch #95-#104 is fixed on `main` (`484aca1`..`a3c4143`) and those issues are closed.
 
 ---
 
@@ -26,7 +26,7 @@ Vanguard is an AI job hunting assistant that discovers real job listings, prepar
 | Migrations  | Plain SQL in `supabase/migrations/` applied via `bun run db:migrate`                                         |
 | AI          | Vercel AI SDK with Google/OpenAI/Anthropic providers, role-based model router, JSON validation, token budget |
 | Contracts   | Zod in `packages/contracts` (shared server/web)                                                              |
-| Testing     | Vitest (unit), integration tests need `TEST_DATABASE_URL`                                                    |
+| Testing     | Vitest (unit), Playwright smoke E2E (`bun run test:e2e`), integration tests need `TEST_DATABASE_URL`         |
 
 ---
 
@@ -62,6 +62,8 @@ apps/
         browser/      # session.ts, discovery.ts, application.ts
     scripts/migrate.ts  # Applies supabase/migrations/*.sql in order
 packages/contracts/  # Shared Zod schemas + types
+e2e/                  # Playwright smoke specs
+playwright.config.ts  # boots dev:server + dev:web on chromium
 supabase/migrations/ # 6 SQL files (init, task_queue, rls, function_grants, hardening, trigger_grant)
 supabase/local-stub.sql  # Auth/storage stubs for plain Postgres tests
 docs/
@@ -102,33 +104,34 @@ docs/
 - ✅ **#88 (2026-11-19, `b6429cd`)**: DuckDuckGo TLS cert navigation error fixed — canonical endpoint `https://duckduckgo.com/html/` with fallback to `https://html.duckduckgo.com/html/`, retry loop, unwrap redirect decoding, and regression unit tests.
 - ✅ **#93 (2026-11-19, `6a87dd9`)**: UI standardization with Tailwind CSS v4 & DaisyUI v5 — `PasswordInput.svelte` with show/hide toggle and full ARIA accessibility, DaisyUI forms, cards, alerts, badges across app.
 - ✅ **#90 (2026-11-19, `6a87dd9`)**: Google OAuth + email/password login — "Continue with Google" OAuth trigger, `/auth/callback/+server.ts` code exchange for session cookies with open-redirect protection.
-- ✅ **#94 (2026-11-19, `6a87dd9`)**: Public responsive landing page at `/` — built with DaisyUI + Anime.js micro-interactions, responsive mobile/tablet/desktop layouts, strict human-in-the-loop guarantee banner, `prefers-reduced-motion` compliance.
+- ✅ **#94 (2026-11-19, `6a87dd9`)**: Public responsive landing page at `/` — built with DaisyUI + Anime.js micro-interactions (animejs removed in #101), responsive mobile/tablet/desktop layouts, strict human-in-the-loop guarantee banner, `prefers-reduced-motion` compliance.
 - ✅ **#91 (2026-11-20, `4aaf0e5`)**: Resume upload AI auto-population & dynamic UI states — multimodal Gemini extraction directly from uploaded PDF resume buffer, schema extraction with validation, profile auto-merge preserving existing user data, dynamic upload progress state machine (`idle` -> `uploading` -> `parsing` -> `success`), and mobile-first responsive DaisyUI controls.
 - ✅ **#92 (2026-11-20, `4aaf0e5`)**: Human-in-the-loop task notifications & resumption — mobile-first dashboard attention banner with direct "Answer & Resume" and "Review & Approve" actions, task view auto-polling every 3s, responsive interactive HITL card with optimistic submission states and submission payload review.
-- ✅ Latest checks (2026-12-05): `bun run check` passed (typecheck, lint, format:check, tests, production build); `graphify update .` passed.
+- ✅ **#95-#104 (2026-12-07, `484aca1`..`a3c4143`)**: audit/UX batch — discovery nav retry + selector fallback; env rejects empty model ids and legacy `AI_MODEL`; retried attempts charged to the token budget; real p-retry test; task-result summary helper; login forgot-password + inline validation; landing page cost (animejs removed, `csr = false`, CSS keyframes); Playwright smoke suite (`bun run test:e2e`, 6/6).
+- ✅ Latest checks (2026-12-07): `bun run check` passed; `bun run test:e2e` 6/6; Lighthouse mobile (built app) median Perf 96, TBT 242 ms over 5 runs; `graphify update .` passed.
 - ✅ Roadmap Plan: `docs/vanguard-implementation-plan-g-2026-11-18-approved.md` completed.
-- ✅ Git: `main` at `84ff800`; `origin/main` is the only remote branch.
+- ✅ Git: `main` at `a3c4143`; `main` is the only local and remote branch.
 
 ---
 
 ## Critical Blockers / Unverified
 
-| Area                        | Blocker                                                                                                                      | Resolution Needed                                                                            |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| **Credentials**             | Real `SUPABASE_SECRET_KEY`, DB password, publishable key were in `.env.example` locally (never committed, now placeholders)  | Rotate `SUPABASE_SECRET_KEY` in dashboard                                                    |
-| **Wrong project residue**   | Empty `resumes` bucket on `orjicvxvqrvrazazclha` (cannot delete via SQL, `storage.protect_delete`)                           | Delete in that project's dashboard → Storage                                                 |
-| **Auth E2E**                | Manual email/password login and task page checked; no automated Playwright auth test and no live confirm-email reproduction. | Add Playwright smoke suite (#102); verify confirm-email on/off behavior                      |
-| **Cross-account isolation** | Not tested at runtime                                                                                                        | Second account cannot read first's task/resume (expect 404)                                  |
-| **Cloud promotion**         | Documented as explicit/reviewed; not executed                                                                                | Apply migrations to hosted project via `DATABASE_URL=<pooler> bun run db:migrate` when ready |
-| **DB integration tests**    | Local runs skip integration tests without `TEST_DATABASE_URL`; CI supplies it.                                               | Confirm the first GitHub Actions run passes                                                  |
-| **Discover task**           | Existing task opened; worker fix not re-run against live DuckDuckGo + provider.                                              | One end-to-end: queued → running → succeeded with `{ found, job_ids }`                       |
-| **Apply task**              | Never run to approval gate                                                                                                   | One end-to-end: stops at `waiting_for_user`, approve re-queues with `submit_selector`        |
-| **Token budget**            | 429 path not tested live; retried attempts are not counted (#96)                                                             | Fix #96, then exceed `DAILY_TOKEN_BUDGET` and confirm 429 + `llm_usage_log`                  |
-| **Playwright**              | Chromium launch not verified in CI; browser download skipped there.                                                          | Run `playwright install --with-deps chromium` when E2E starts (#102)                         |
-| **CI**                      | Workflow updated; not yet run on GitHub Actions for current `main`.                                                          | Confirm first run passes on push                                                             |
-| **Deployment**              | No host chosen for long-lived Node + Chromium                                                                                | Decide before any deploy work                                                                |
-| **Repo hygiene**            | Pre-existing untracked screenshots and `.github/hooks/` remain.                                                              | Remove or ignore intentionally; do not blind-add                                             |
-| **Browser automation**      | Not tested with real CAPTCHA/MFA/rate-limit bypass scenarios                                                                 | Not required unless user requests; maintain strict separation                                |
+| Area                        | Blocker                                                                                                                     | Resolution Needed                                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Credentials**             | Real `SUPABASE_SECRET_KEY`, DB password, publishable key were in `.env.example` locally (never committed, now placeholders) | Rotate `SUPABASE_SECRET_KEY` in dashboard                                                    |
+| **Wrong project residue**   | Empty `resumes` bucket on `orjicvxvqrvrazazclha` (cannot delete via SQL, `storage.protect_delete`)                          | Delete in that project's dashboard → Storage                                                 |
+| **Auth E2E**                | Smoke E2E covers the signed-out guard and login form; live confirm-email behavior still not reproduced.                     | Verify confirm-email on/off against the hosted project                                       |
+| **Cross-account isolation** | Not tested at runtime                                                                                                       | Second account cannot read first's task/resume (expect 404)                                  |
+| **Cloud promotion**         | Documented as explicit/reviewed; not executed                                                                               | Apply migrations to hosted project via `DATABASE_URL=<pooler> bun run db:migrate` when ready |
+| **DB integration tests**    | Local runs skip integration tests without `TEST_DATABASE_URL`; CI supplies it.                                              | Confirm the first GitHub Actions run passes                                                  |
+| **Discover task**           | Existing task opened; worker fix not re-run against live DuckDuckGo + provider.                                             | One end-to-end: queued → running → succeeded with `{ found, job_ids }`                       |
+| **Apply task**              | Never run to approval gate                                                                                                  | One end-to-end: stops at `waiting_for_user`, approve re-queues with `submit_selector`        |
+| **Token budget**            | 429 path not tested live; retried attempts are charged since #96.                                                           | Exceed `DAILY_TOKEN_BUDGET` live and confirm 429 + `llm_usage_log`                           |
+| **Playwright**              | E2E passes locally; CI runs `bun run check` only and installs no browsers.                                                  | Add `playwright install --with-deps chromium` + `bun run test:e2e` to CI if wanted           |
+| **CI**                      | Workflow updated; not yet run on GitHub Actions for current `main`.                                                         | Confirm first run passes on push                                                             |
+| **Deployment**              | No host chosen for long-lived Node + Chromium                                                                               | Decide before any deploy work                                                                |
+| **Repo hygiene**            | Pre-existing untracked screenshots and `.github/hooks/` remain.                                                             | Remove or ignore intentionally; do not blind-add                                             |
+| **Browser automation**      | Not tested with real CAPTCHA/MFA/rate-limit bypass scenarios                                                                | Not required unless user requests; maintain strict separation                                |
 
 ---
 
@@ -157,7 +160,8 @@ bun run worker                # Background task worker
 
 bun run typecheck             # tsc + svelte-check
 bun run lint
-bun run test                      # vitest (46 pass, 4 DB skipped)
+bun run test                      # vitest (unit)
+bun run test:e2e                  # Playwright smoke (boots both dev servers)
 bun run build                 # Web production build
 bun run format:check
 ```
@@ -187,36 +191,26 @@ bun run format:check
 
 ---
 
-## Open GitHub Issues
+## GitHub Issues
 
-- **None** — All 7 roadmap issues (#88-#94) are completed, verified, and closed.
-- In this cycle:
-  - #88 (`b6429cd`): DuckDuckGo TLS cert navigation error fixed
-  - #89 (`6a87dd9`): Routing restructure and auth guard
-  - #90 (`6a87dd9`): Google OAuth + email/password login flow
-  - #91 (`4aaf0e5`): Resume upload AI auto-population & dynamic UI states
-  - #92 (`4aaf0e5`): Human-in-the-loop task notifications & resumption
-  - #93 (`6a87dd9`): UI standardization (Tailwind CSS v4 & DaisyUI v5, accessibility)
-  - #94 (`6a87dd9`): Public responsive landing page
-- New audit items (#95-#104):
-  - #95: Skip retried attempts against token budget
-  - #96: p-retry actual retry behavior test
-  - #97: Make legacy `AI_MODEL` visible instead of silently ignored
-  - #98: Task detail show discovery result summary
-  - #99: Forgot-password and inline validation for login
-  - #100: Reduce landing page main-thread blocking
-  - #101: Playwright E2E smoke suite for auth and task pages
-  - #102: Worker distinguish legacy null results from empty results
-  - #103: Discovery retry/backoff and selector fallback
-  - #104: UI standardization updates
+- #88-#94 closed (roadmap).
+- #95-#104 closed on 2026-12-07 after `484aca1`..`a3c4143` landed on `main`:
+  - #95 reject empty model ids at startup
+  - #96 count retried attempts against the daily token budget
+  - #97 test real p-retry behavior
+  - #98 reject legacy `AI_MODEL` at startup
+  - #99 discovery result summary on task detail
+  - #100 forgot-password and inline validation on login
+  - #101 landing page main-thread blocking
+  - #102 Playwright smoke suite
+  - #103 legacy null vs empty discovery results
+  - #104 discovery retry/backoff and selector fallback
 
 ---
 
 ## Recovery References (Local Only)
 
-- `rescue/pre-migration-recovery-2026-10-22` → baseline `4d929e5` (pre-migration Python)
-- `v0.1.0-pre-ts-migration` tag → `4d929e5`
-- `recovery/pre-migration-state-2026-10-22` tag → `4d929e5`
+- `v0.1.0-pre-ts-migration` and `recovery/pre-migration-state-2026-10-22` tags → `4d929e5` (pre-migration Python). The `rescue/pre-migration-recovery-2026-10-22` branch was deleted; the tags keep that state reachable.
 - `refs/backup/worktree-2026-10-22` → stash of dirty tracked tree
 - Untracked tarball: `/tmp/opencode/vanguard-recovery/untracked-2026-10-22.tar.gz`
 
@@ -225,10 +219,9 @@ bun run format:check
 ## Next Session: Start Here
 
 1. Read `PROJECT_MEMORY.md` and `AGENTS.md`.
-2. Baseline checks: `bun run check`.
+2. Baseline checks: `bun run check` and `bun run test:e2e`.
 3. Next steps:
-   - Confirm the first GitHub Actions run on `main`.
-   - Close open audit items #95-#104 in order.
+   - Confirm the first GitHub Actions run on the new `main`.
    - End-to-end live testing with real credentials (live DuckDuckGo scrape + Gemini live runs, live browser apply flow).
    - Local Supabase setup verification (`supabase start` and clean rebuild against local instance).
    - Production deployment strategy for long-lived Node API, worker, and Chromium containers.
