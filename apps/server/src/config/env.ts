@@ -61,8 +61,8 @@ const EnvSchema = z
   })
   .superRefine((env, ctx) => {
     for (const role of AI_MODEL_ROLES) {
-      const provider = env[role].split(':')[0] ?? '';
-      if (!(provider in PROVIDER_API_KEYS)) {
+      // A bare provider (`google:`) must fail: the model id after the prefix is required.
+      if (!/^(google|openai|anthropic):.+$/.test(env[role])) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [role],
@@ -70,7 +70,8 @@ const EnvSchema = z
         });
         continue;
       }
-      const key = PROVIDER_API_KEYS[provider as AiProvider];
+      const provider = env[role].split(':')[0] as AiProvider;
+      const key = PROVIDER_API_KEYS[provider];
       if (!env[key]) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -87,6 +88,12 @@ let cached: Env | undefined;
 
 /** Validates process.env. Throws on missing or malformed values so startup fails fast. */
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  // AI_MODEL was removed; Zod would otherwise strip it silently. Fail loudly instead.
+  if (source.AI_MODEL) {
+    throw new Error(
+      'AI_MODEL has been removed; use AI_DECISION_MODEL and AI_EXTRACTION_MODEL instead.',
+    );
+  }
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
     const detail = parsed.error.issues

@@ -96,5 +96,61 @@ describe('discovery', () => {
 
       await expect(searchJobs(mockPage, 'fail', 5)).rejects.toThrow('net::ERR_CONNECTION_REFUSED');
     });
+
+    it('retries the same endpoint once on transient 429 then succeeds', async () => {
+      const visitedUrls: string[] = [];
+      let attempts = 0;
+      const mockPage = {
+        goto: vi.fn(async (url: string) => {
+          visitedUrls.push(url);
+          attempts += 1;
+          return attempts === 1 ? { status: () => 429 } : null;
+        }),
+        $$eval: vi.fn(async (selector: string) => {
+          if (selector === 'a.result__a') {
+            return [{ title: 'Recovered Job', href: 'https://jobs.com/1' }];
+          }
+          if (selector === '.result__snippet') {
+            return ['after retry'];
+          }
+          return [];
+        }),
+      } as unknown as Page;
+
+      const jobs = await searchJobs(mockPage, 'retry', 10, [SEARCH_ENDPOINTS[0]], 0);
+
+      expect(visitedUrls).toHaveLength(2);
+      expect(visitedUrls[0]).toBe(visitedUrls[1]);
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]?.title).toBe('Recovered Job');
+    });
+
+    it('falls back to the second selector when the primary returns no rows', async () => {
+      const mockPage = {
+        goto: vi.fn(async () => null),
+        $$eval: vi.fn(async (selector: string) => {
+          if (selector === 'a.result__a') return [];
+          if (selector === '.result a[href]') {
+            return [{ title: 'Fallback Selector Job', href: 'https://jobs.com/2' }];
+          }
+          if (selector === '.result__snippet') return ['snippet'];
+          return [];
+        }),
+      } as unknown as Page;
+
+      const jobs = await searchJobs(mockPage, 'fallback', 10);
+
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]?.title).toBe('Fallback Selector Job');
+    });
+
+    it('returns an empty array when no result selector matches', async () => {
+      const mockPage = {
+        goto: vi.fn(async () => null),
+        $$eval: vi.fn(async () => []),
+      } as unknown as Page;
+
+      await expect(searchJobs(mockPage, 'nothing', 10)).resolves.toEqual([]);
+    });
   });
 });

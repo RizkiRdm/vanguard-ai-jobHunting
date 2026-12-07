@@ -7,12 +7,16 @@
 
   let { data } = $props();
 
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   const urlMode = page.url.searchParams.get('mode');
   let mode = $state<'signin' | 'signup'>(urlMode === 'signup' ? 'signup' : 'signin');
   let email = $state('');
   let password = $state('');
   let pending = $state(false);
   let googlePending = $state(false);
+  let emailError = $state('');
+  let resetPending = $state(false);
 
   const initialError = page.url.searchParams.get('error');
   let errorMessage = $state(
@@ -36,6 +40,17 @@
     event.preventDefault();
     errorMessage = '';
     infoMessage = '';
+    emailError = '';
+    if (!EMAIL_RE.test(email.trim())) {
+      emailError = 'Enter a valid email address.';
+      return;
+    }
+    // novalidate is set so this inline check runs; keep the password guard too.
+    if (!password || (mode === 'signup' && password.length < 8)) {
+      errorMessage =
+        mode === 'signin' ? 'Enter your password.' : 'Password must be at least 8 characters.';
+      return;
+    }
     pending = true;
     try {
       if (mode === 'signin') {
@@ -61,6 +76,26 @@
     } finally {
       pending = false;
     }
+  }
+
+  async function resetPassword() {
+    errorMessage = '';
+    infoMessage = '';
+    emailError = '';
+    if (!EMAIL_RE.test(email.trim())) {
+      emailError = 'Enter a valid email address.';
+      return;
+    }
+    resetPending = true;
+    try {
+      await getClient().auth.resetPasswordForEmail(email.trim());
+    } catch {
+      // Deliberately ignored: the confirmation stays neutral either way.
+    } finally {
+      resetPending = false;
+    }
+    // Never reveal whether the address has an account.
+    infoMessage = 'If that email exists, a reset link is on its way.';
   }
 
   async function signInWithGoogle() {
@@ -152,6 +187,7 @@
           mode = 'signin';
           errorMessage = '';
           infoMessage = '';
+          emailError = '';
         }}
       >
         Sign in
@@ -166,6 +202,7 @@
           mode = 'signup';
           errorMessage = '';
           infoMessage = '';
+          emailError = '';
         }}
       >
         Create account
@@ -173,7 +210,7 @@
     </div>
 
     <!-- Email & Password Form -->
-    <form onsubmit={submit} class="space-y-4">
+    <form onsubmit={submit} novalidate class="space-y-4">
       <div class="form-control w-full">
         <label class="label py-1" for="email">
           <span class="label-text text-sm font-medium text-[var(--snow)]">Email</span>
@@ -184,9 +221,17 @@
           required
           autocomplete="email"
           bind:value={email}
+          oninput={() => (emailError = '')}
           placeholder="name@example.com"
+          aria-invalid={emailError ? 'true' : undefined}
+          aria-describedby={emailError ? 'email-error' : undefined}
           class="input input-bordered w-full bg-[var(--charcoal)] text-[var(--snow)] border-[var(--hairline)] focus:border-[var(--arc-blue)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
         />
+        {#if emailError}
+          <p id="email-error" class="text-xs text-[var(--coral)] mt-1" role="alert">
+            {emailError}
+          </p>
+        {/if}
       </div>
 
       <PasswordInput
@@ -197,6 +242,19 @@
         autocomplete={mode === 'signin' ? 'current-password' : 'new-password'}
         bind:value={password}
       />
+
+      {#if mode === 'signin'}
+        <div class="flex justify-end">
+          <button
+            type="button"
+            class="link link-hover text-xs text-[var(--arc-blue)]"
+            onclick={resetPassword}
+            disabled={pending || googlePending || resetPending}
+          >
+            {resetPending ? 'Sending…' : 'Forgot password?'}
+          </button>
+        </div>
+      {/if}
 
       {#if errorMessage}
         <div

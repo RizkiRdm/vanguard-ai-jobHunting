@@ -11,6 +11,22 @@ export interface JobCandidate {
 
 const DEFAULT_SEARCH_ENDPOINT = 'https://duckduckgo.com/html/';
 
+/** Total navigation attempts per endpoint before falling back to the next one. */
+const NAVIGATION_ATTEMPTS = 2;
+/** Default backoff between navigation retries; tests inject 0. */
+const DEFAULT_RETRY_DELAY_MS = 50;
+
+/**
+ * DuckDuckGo result selectors, most specific first. Markup changes are handled by
+ * trying the next strategy when a selector yields zero rows.
+ */
+const RESULT_SELECTORS = ['a.result__a', '.result a[href]'] as const;
+
+interface RawResult {
+  title: string;
+  href: string;
+}
+
 /**
  * Search engines used for discovery. Canonical duckduckgo.com/html/ is preferred
  * because html.duckduckgo.com intermittently triggers TLS common name errors.
@@ -31,41 +47,77 @@ export function unwrapRedirect(href: string, baseUrl: string = DEFAULT_SEARCH_EN
   }
 }
 
+/** 429 and 5xx are treated as transient and retried on the same endpoint. */
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function delay(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+}
+
 export async function searchJobs(
   page: Page,
   query: string,
   limit: number,
   endpoints: readonly string[] = SEARCH_ENDPOINTS,
+  retryDelayMs: number = DEFAULT_RETRY_DELAY_MS,
 ): Promise<JobCandidate[]> {
   let lastError: Error | null = null;
   let activeEndpoint: string | null = null;
 
   for (const endpoint of endpoints) {
-    try {
-      const searchUrl = new URL(endpoint);
-      searchUrl.searchParams.set('q', query);
-      await page.goto(searchUrl.toString(), { waitUntil: 'domcontentloaded' });
-      activeEndpoint = endpoint;
-      break;
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      logger.warn('discovery_navigation_failed', {
-        endpoint,
-        error: lastError.message,
-      });
+    const searchUrl = new URL(endpoint);
+    searchUrl.searchParams.set('q', query);
+
+    for (let attempt = 1; attempt <= NAVIGATION_ATTEMPTS; attempt++) {
+      try {
+        const response = await page.goto(searchUrl.toString(), { waitUntil: 'domcontentloaded' });
+        const status = response?.status();
+        if (status !== undefined && isTransientStatus(status)) {
+          lastError = new Error(`HTTP ${status} from ${endpoint}`);
+          if (attempt < NAVIGATION_ATTEMPTS) {
+            logger.warn('discovery_navigation_retry', { endpoint, status, attempt });
+            await delay(retryDelayMs);
+            continue;
+          }
+          logger.warn('discovery_navigation_failed', { endpoint, error: lastError.message });
+          break;
+        }
+        activeEndpoint = endpoint;
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        logger.warn('discovery_navigation_failed', { endpoint, error: lastError.message });
+        break;
+      }
     }
+
+    if (activeEndpoint) break;
   }
 
   if (!activeEndpoint) {
     throw lastError ?? new Error('Discovery navigation failed across all endpoints');
   }
 
-  const raw = await page.$$eval('a.result__a', (elements) =>
-    elements.map((el) => ({
-      title: (el.textContent ?? '').trim(),
-      href: (el as HTMLAnchorElement).href,
-    })),
-  );
+  logger.info('discovery_endpoint_selected', { endpoint: activeEndpoint });
+
+  let raw: RawResult[] = [];
+  for (const selector of RESULT_SELECTORS) {
+    const found = await page.$$eval(selector, (elements): RawResult[] =>
+      elements.map((el) => ({
+        title: (el.textContent ?? '').trim(),
+        href: (el as HTMLAnchorElement).href,
+      })),
+    );
+    if (found.length > 0) {
+      raw = found;
+      logger.info('discovery_selector_matched', { selector });
+      break;
+    }
+  }
+
+  if (raw.length === 0) return [];
 
   const snippets = await page.$$eval('.result__snippet', (elements) =>
     elements.map((el) => (el.textContent ?? '').trim()),

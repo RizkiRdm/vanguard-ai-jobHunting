@@ -86,18 +86,23 @@ export async function generateJson<T extends z.ZodTypeAny>(
   let promptTokens = 0;
   let completionTokens = 0;
   let totalTokens = 0;
+  let failedAttempts = 0;
 
   try {
-    const result = await pRetry(
-      () =>
-        generateText({
+    const result = await pRetry(async () => {
+      try {
+        return await generateText({
           model: resolveModel(options.role),
           messages: [{ role: 'user', content: buildContent(options) }],
           ...(options.system ? { system: options.system } : {}),
           output: Output.object({ schema: options.schema }),
-        }),
-      RETRY_OPTIONS,
-    );
+        });
+      } catch (error) {
+        // A failed attempt still spends provider tokens; its reservation is charged below.
+        failedAttempts += 1;
+        throw error;
+      }
+    }, RETRY_OPTIONS);
 
     const usage = result.usage;
     promptTokens = usage?.inputTokens ?? 0;
@@ -126,13 +131,15 @@ export async function generateJson<T extends z.ZodTypeAny>(
     });
     throw new AppError(502, 'ai_unavailable', 'AI provider is unavailable.');
   } finally {
-    await queue.settleLlmTokens(options.userId, RESERVATION_TOKENS, totalTokens);
+    // Retried attempts are billed at their reservation; the log must match the counter.
+    const chargedTokens = totalTokens + failedAttempts * RESERVATION_TOKENS;
+    await queue.settleLlmTokens(options.userId, RESERVATION_TOKENS, chargedTokens);
     await db.insert(llmUsageLog).values({
       user_id: options.userId,
       model: modelId,
       prompt_tokens: promptTokens,
       completion_tokens: completionTokens,
-      total_tokens: totalTokens,
+      total_tokens: chargedTokens,
     });
   }
 }

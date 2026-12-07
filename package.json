@@ -27,10 +27,12 @@
     "db:migrate": "tsx apps/server/src/scripts/migrate.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "latest",
+    "@playwright/test": "^1.65.2",
     "@types/node": "latest",
     "eslint": "latest",
     "prettier": "latest",

@@ -1,8 +1,14 @@
 <script lang="ts">
   import '../app.css';
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
 
   let { data, children } = $props();
+
+  // E2E specs wait on this so clicks never race hydration.
+  onMount(() => {
+    document.documentElement.dataset.hydrated = 'true';
+  });
 </script>
 
 <svelte:head>

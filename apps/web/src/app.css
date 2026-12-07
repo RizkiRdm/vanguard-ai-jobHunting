@@ -832,6 +832,34 @@ pre {
   }
 }
 
+.animate-fade-in {
+  animation: fade-in-up 0.7s ease-out both;
+}
+
+.hero > .animate-fade-in:nth-child(2) {
+  animation-delay: 120ms;
+}
+.hero > .animate-fade-in:nth-child(3) {
+  animation-delay: 240ms;
+}
+.hero > .animate-fade-in:nth-child(4) {
+  animation-delay: 360ms;
+}
+.hero > .animate-fade-in:nth-child(5) {
+  animation-delay: 480ms;
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

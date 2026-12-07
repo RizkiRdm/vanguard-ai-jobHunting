@@ -58,6 +58,10 @@ Fill in:
 | `API_BASE_URL`             | You                                                         | `http://localhost:8000` locally, the API origin in production                                                                                            |
 | `WEB_ORIGIN`               | You                                                         | Must match the frontend origin exactly, it drives CORS                                                                                                   |
 
+The legacy `AI_MODEL` variable is removed and is no longer read. Set
+`AI_DECISION_MODEL` and `AI_EXTRACTION_MODEL` instead; startup fails if `AI_MODEL`
+is still present.
+
 `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are also read by the web app (marked
 `public: true` in `apps/web/src/env.ts`), so the browser can sign in. Every other
 value stays server-side.
@@ -200,6 +204,19 @@ bun run check     # typecheck → lint → format:check → test → build
 `doctor` names what is missing without printing any value. `check` is the same gate CI
 runs. The database integration tests skip when `TEST_DATABASE_URL` is unset; `doctor`
 states that explicitly.
+
+### Browser smoke tests
+
+```bash
+bunx playwright install chromium   # once per machine
+bun run test:e2e                   # starts both dev servers, runs e2e/*.spec.ts
+```
+
+`test:e2e` boots `dev:server` and `dev:web` itself and reuses servers already
+running. It covers the landing page, login form validation and reset, the
+signed-out redirect guard, and the API health endpoint. CI runs `bun run check`
+only; wire `bun run test:e2e` into CI separately if you want the browser gate
+there.
 
 Runtime checks:
 
