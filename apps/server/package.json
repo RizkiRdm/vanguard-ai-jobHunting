@@ -23,7 +23,7 @@
     "drizzle-orm": "^0.45.4",
     "hono": "latest",
     "p-retry": "^9.0.0",
-    "playwright": "latest",
+    "playwright": "1.65.2",
     "postgres": "latest",
     "zod": "latest"
   },

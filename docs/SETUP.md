@@ -233,16 +233,18 @@ is not running or cannot reach the database; check its log output first.
 Start with `bun run doctor`; it reports which prerequisite, dependency or env name is
 missing, without printing any secret value.
 
-| Symptom                                | Cause                                                                | Fix                                                                                           |
-| -------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Startup lists missing env fields       | Zod env validation                                                   | Fill those fields in `.env`; nothing is defaulted                                             |
-| `/ready` returns 503                   | `DATABASE_URL` wrong, password not set, or pooler region wrong       | Copy the pooler string from the dashboard, keep `?sslmode=require`                            |
-| Upload returns 415                     | File is not a real PDF                                               | The server checks the `%PDF-` header, not just the extension                                  |
-| Task stuck in `queued`                 | Worker down, or lease logic never ran                                | Start `bun run worker`; after `TASK_LEASE_SECONDS` a stale claim is requeued                  |
-| Task stuck in `running`                | Worker died mid-task                                                 | Wait for the lease to expire; `reclaim_expired_tasks` requeues it, then retries are bounded   |
-| Browser fails to launch in a container | Missing shared libraries or sandbox                                  | `node_modules/.bin/playwright install --with-deps chromium`; `--no-sandbox` is already passed |
-| Web build fails on env                 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` or `API_BASE_URL` missing | Set them in the build environment; `apps/web/src/env.ts` validates at build and start         |
-| 401 from the web app                   | Session cookie expired                                               | Sign in again; tokens are short lived and there is no refresh-token design yet                |
+| Symptom                                 | Cause                                                                | Fix                                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Startup lists missing env fields        | Zod env validation                                                   | Fill those fields in `.env`; nothing is defaulted                                             |
+| `/ready` returns 503                    | `DATABASE_URL` wrong, password not set, or pooler region wrong       | Copy the pooler string from the dashboard, keep `?sslmode=require`                            |
+| Upload returns 415                      | File is not a real PDF                                               | The server checks the `%PDF-` header, not just the extension                                  |
+| Task stuck in `queued`                  | Worker down, or lease logic never ran                                | Start `bun run worker`; after `TASK_LEASE_SECONDS` a stale claim is requeued                  |
+| Task stuck in `running`                 | Worker died mid-task                                                 | Wait for the lease to expire; `reclaim_expired_tasks` requeues it, then retries are bounded   |
+| Browser fails to launch in a container  | Missing shared libraries or sandbox                                  | `node_modules/.bin/playwright install --with-deps chromium`; `--no-sandbox` is already passed |
+| `chromium_headless_shell-<rev>` missing | Pinned-version browser build not installed                           | `node_modules/.bin/playwright install chromium`; `bun run doctor` names the required build    |
+| `ERR_CERT_COMMON_NAME_INVALID`          | TLS interception presents foreign cert (ISP/MITM)                    | Environmental — verify on unintercepted network; never set `ignoreHTTPSErrors`                |
+| Web build fails on env                  | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` or `API_BASE_URL` missing | Set them in the build environment; `apps/web/src/env.ts` validates at build and start         |
+| 401 from the web app                    | Session cookie expired                                               | Sign in again; tokens are short lived and there is no refresh-token design yet                |
 
 ## 8. Deployment notes
 

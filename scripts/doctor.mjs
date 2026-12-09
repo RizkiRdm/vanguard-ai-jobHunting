@@ -86,6 +86,28 @@ function playwrightBrowsers() {
   return [];
 }
 
+export function requiredChromiumDirs(browsersJson) {
+  const revs = {};
+  for (const b of browsersJson?.browsers ?? []) revs[b.name] = b.revision;
+  const dirs = [];
+  if (revs['chromium-headless-shell'])
+    dirs.push(`chromium_headless_shell-${revs['chromium-headless-shell']}`);
+  if (revs['chromium']) dirs.push(`chromium-${revs['chromium']}`);
+  return dirs;
+}
+
+export function missingRequiredDirs(required, installed) {
+  return required.filter((dir) => !installed.includes(dir));
+}
+
+function playwrightCoreDir(pwDir) {
+  const candidates = [
+    join(dirname(pwDir), 'playwright-core'),
+    join(pwDir, 'node_modules', 'playwright-core'),
+  ];
+  return candidates.find((d) => existsSync(join(d, 'browsers.json')));
+}
+
 function main() {
   const labels = { ok: 'ok  ', warn: 'warn', fail: 'fail' };
   const lines = [];
@@ -146,16 +168,33 @@ function main() {
     report('warn', 'TEST_DATABASE_URL unset - the 4 database integration tests will skip');
   }
 
-  if (existsSync(join(root, 'node_modules', 'playwright'))) {
-    const browsers = playwrightBrowsers();
-    if (browsers.length > 0) report('ok', `playwright browsers: ${browsers.join(', ')}`);
-    else
+  const pwDir = [
+    join(root, 'apps', 'server', 'node_modules', 'playwright'),
+    join(root, 'node_modules', 'playwright'),
+  ].find((d) => existsSync(join(d, 'package.json')));
+  if (!pwDir) {
+    report('fail', 'playwright not installed - run bun install');
+  } else {
+    const pwVersion = readJson(join(pwDir, 'package.json')).version;
+    const coreDir = playwrightCoreDir(pwDir);
+    if (!coreDir) {
       report(
         'warn',
-        'playwright installed but no chromium found - run node_modules/.bin/playwright install chromium',
+        `playwright ${pwVersion} installed but playwright-core/browsers.json not found - cannot verify browser revision`,
       );
-  } else {
-    report('fail', 'playwright not installed - run bun install');
+    } else {
+      const required = requiredChromiumDirs(readJson(join(coreDir, 'browsers.json')));
+      const installed = playwrightBrowsers();
+      const missing = missingRequiredDirs(required, installed);
+      if (missing.length === 0) {
+        report('ok', `playwright ${pwVersion} browsers present: ${installed.join(', ')}`);
+      } else {
+        report(
+          'fail',
+          `playwright ${pwVersion} requires ${missing.join(', ')} (installed: ${installed.join(', ') || 'none'}) - run node_modules/.bin/playwright install chromium`,
+        );
+      }
+    }
   }
 
   const migrationsDir = join(root, 'supabase', 'migrations');

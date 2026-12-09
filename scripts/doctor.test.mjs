@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { envStatus, isAtLeast, minNodeVersion, parseEnvFile } from './doctor.mjs';
+import {
+  envStatus,
+  isAtLeast,
+  minNodeVersion,
+  missingRequiredDirs,
+  parseEnvFile,
+  requiredChromiumDirs,
+} from './doctor.mjs';
 
 describe('parseEnvFile', () => {
   it('reads keys, skipping comments and blanks', () => {
@@ -29,5 +36,32 @@ describe('node version', () => {
     expect(isAtLeast('24.18.0', 22)).toBe(true);
     expect(isAtLeast('22.0.0', 22)).toBe(true);
     expect(isAtLeast('20.11.1', 22)).toBe(false);
+  });
+});
+
+describe('playwright browser revision', () => {
+  const browsersJson = {
+    browsers: [
+      { name: 'chromium', revision: '1255' },
+      { name: 'chromium-headless-shell', revision: '1255' },
+      { name: 'firefox', revision: '1511' },
+    ],
+  };
+
+  it('maps browsers.json revisions to cache dir names', () => {
+    expect(requiredChromiumDirs(browsersJson)).toEqual([
+      'chromium_headless_shell-1255',
+      'chromium-1255',
+    ]);
+    expect(requiredChromiumDirs(undefined)).toEqual([]);
+  });
+
+  it('flags required builds absent from the cache', () => {
+    const required = requiredChromiumDirs(browsersJson);
+    expect(
+      missingRequiredDirs(required, ['chromium-1255', 'chromium_headless_shell-1255']),
+    ).toEqual([]);
+    expect(missingRequiredDirs(required, ['chromium_headless_shell-1248'])).toEqual(required);
+    expect(missingRequiredDirs(required, [])).toEqual(required);
   });
 });
