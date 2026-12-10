@@ -38,4 +38,20 @@ describe('model router', () => {
     );
     expect(models.resolveModel('extraction')).toHaveProperty('modelId', 'gpt-5');
   });
+
+  it('resolves each role to its own configured model, never the other role', () => {
+    setEnv(
+      parseEnv({
+        ...BASE,
+        GEMINI_API_KEY: 'gemini-key',
+        OPENAI_API_KEY: 'openai-key',
+        AI_DECISION_MODEL: 'openai:gpt-5-decision',
+        AI_EXTRACTION_MODEL: 'google:gemini-2.5-flash',
+      }),
+    );
+    expect(models.getModelId('decision')).toBe('openai:gpt-5-decision');
+    expect(models.getModelId('extraction')).toBe('google:gemini-2.5-flash');
+    expect(models.resolveModel('decision')).toHaveProperty('modelId', 'gpt-5-decision');
+    expect(models.resolveModel('extraction')).toHaveProperty('modelId', 'gemini-2.5-flash');
+  });
 });

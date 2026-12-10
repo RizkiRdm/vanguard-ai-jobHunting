@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Page } from 'playwright';
+
+const mocks = vi.hoisted(() => ({ generateJson: vi.fn() }));
+
+vi.mock('../ai/generate.ts', () => ({ generateJson: mocks.generateJson }));
 import type { AiDecision } from '../ai/prompts.ts';
 import { runApplication, type ApplicationContext } from './application.ts';
 
@@ -62,6 +66,16 @@ describe('runApplication approval gate', () => {
     expect(outcome).toEqual({ kind: 'submitted' });
     expect(clicks).toEqual(['#submit']);
     expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('runs the default agent loop in decision mode', async () => {
+    const { page } = fakePage();
+    mocks.generateJson.mockResolvedValue({ action: 'await_user', reason: 'visa status?' });
+
+    const outcome = await runApplication(makeCtx(page));
+
+    expect(outcome).toEqual({ kind: 'awaiting_input', reason: 'visa status?' });
+    expect(mocks.generateJson).toHaveBeenCalledWith(expect.objectContaining({ role: 'decision' }));
   });
 
   it('stops for user input without clicking anything', async () => {

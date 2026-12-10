@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn(async () => undefined),
   insertValues: vi.fn(),
   getEnv: vi.fn(() => ({ DAILY_TOKEN_BUDGET: 1_000 })),
+  logError: vi.fn(),
   retryOptions: undefined as { shouldRetry?: (context: { error: Error }) => boolean } | undefined,
 }));
 
@@ -36,6 +37,9 @@ vi.mock('./models.ts', () => ({
   getModelId: mocks.getModelId,
   resolveModel: mocks.resolveModel,
 }));
+vi.mock('../../lib/logger.ts', () => ({
+  logger: { error: mocks.logError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+}));
 
 import { generateJson } from './generate.ts';
 
@@ -62,6 +66,44 @@ describe('generateJson', () => {
     );
     expect(mocks.insertValues).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'google:extraction', total_tokens: 15 }),
+    );
+  });
+
+  it('sends the decision model — not the extraction model — on a decision request', async () => {
+    await generateJson({ ...options, role: 'decision' });
+
+    expect(mocks.resolveModel).toHaveBeenCalledWith('decision');
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({ model: { modelId: 'decision', provider: 'google' } }),
+    );
+  });
+
+  it('logs the requested role and resolved model on an invalid response', async () => {
+    mocks.generateText.mockResolvedValue({
+      output: { unexpected: true },
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    });
+
+    await expect(generateJson({ ...options, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_invalid_response',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_invalid_response',
+      expect.objectContaining({ role: 'decision', modelId: 'google:decision' }),
+    );
+  });
+
+  it('logs the requested role and resolved model on a provider failure', async () => {
+    mocks.generateText.mockRejectedValue(
+      Object.assign(new Error('bad request'), { statusCode: 400 }),
+    );
+
+    await expect(generateJson({ ...options, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_unavailable',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_request_failed',
+      expect.objectContaining({ role: 'decision', modelId: 'google:decision' }),
     );
   });
 

@@ -113,6 +113,7 @@ export async function generateJson<T extends z.ZodTypeAny>(
     if (!parsed.success) {
       logger.error('ai_invalid_response', {
         userId: options.userId,
+        role: options.role,
         modelId,
         issues: parsed.error.issues,
       });
@@ -126,6 +127,7 @@ export async function generateJson<T extends z.ZodTypeAny>(
     if (error instanceof AppError) throw error;
     logger.error('ai_request_failed', {
       userId: options.userId,
+      role: options.role,
       modelId,
       error: error instanceof Error ? error.message : String(error),
     });
