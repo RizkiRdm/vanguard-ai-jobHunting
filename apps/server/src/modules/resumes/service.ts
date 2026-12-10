@@ -5,10 +5,7 @@ import {
   type ProfileUpdate,
 } from '@vanguard/contracts';
 import { generateJson } from '../../infrastructure/ai/generate.ts';
-import {
-  ResumeProfileExtraction,
-  RESUME_PARSE_SYSTEM_PROMPT,
-} from '../../infrastructure/ai/prompts.ts';
+import { RESUME_PARSE_SYSTEM_PROMPT } from '../../infrastructure/ai/prompts.ts';
 import { AppError } from '../../lib/errors.ts';
 import { logger } from '../../lib/logger.ts';
 import { getAdminClient } from '../../lib/supabase.ts';
@@ -76,7 +73,6 @@ export async function uploadResume(
       role: 'extraction',
       prompt: 'Extract candidate profile details from this resume document.',
       system: RESUME_PARSE_SYSTEM_PROMPT,
-      schema: ResumeProfileExtraction,
       userId: user.id,
       pdfBase64: base64,
     });

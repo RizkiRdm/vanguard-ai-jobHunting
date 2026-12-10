@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 
 const mocks = vi.hoisted(() => ({
   generateText: vi.fn(),
@@ -13,10 +12,34 @@ const mocks = vi.hoisted(() => ({
   retryOptions: undefined as { shouldRetry?: (context: { error: Error }) => boolean } | undefined,
 }));
 
-vi.mock('ai', () => ({
-  generateText: mocks.generateText,
-  Output: { object: (options: unknown) => ({ options }) },
-}));
+vi.mock('ai', () => {
+  class NoObjectGeneratedError extends Error {
+    finishReason = 'unknown';
+    text = 'RAW_MODEL_TEXT';
+    constructor(message = 'no object') {
+      super(message);
+      this.name = 'AI_NoObjectGeneratedError';
+    }
+    static isInstance(error: unknown): error is NoObjectGeneratedError {
+      return error instanceof NoObjectGeneratedError;
+    }
+  }
+  class NoOutputGeneratedError extends Error {
+    constructor(message = 'no output') {
+      super(message);
+      this.name = 'AI_NoOutputGeneratedError';
+    }
+    static isInstance(error: unknown): error is NoOutputGeneratedError {
+      return error instanceof NoOutputGeneratedError;
+    }
+  }
+  return {
+    generateText: mocks.generateText,
+    Output: { object: (options: unknown) => ({ options }) },
+    NoObjectGeneratedError,
+    NoOutputGeneratedError,
+  };
+});
 
 vi.mock('p-retry', () => ({
   default: (fn: () => Promise<unknown>, options: typeof mocks.retryOptions) => {
@@ -41,26 +64,45 @@ vi.mock('../../lib/logger.ts', () => ({
   logger: { error: mocks.logError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+import { NoObjectGeneratedError, NoOutputGeneratedError } from 'ai';
 import { generateJson } from './generate.ts';
+import { AiDecision, ResumeProfileExtraction } from './prompts.ts';
 
-const schema = z.object({ ok: z.boolean() });
-const options = { userId: 'user-1', prompt: 'choose', schema } as const;
+const base = { userId: 'user-1', prompt: 'choose' } as const;
+const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+const decisionPayload = { action: 'click', selector: '#go' };
+const extractionPayload = { full_name: 'Ada Lovelace' };
+// Real SDK ctor requires these; the mocked class ignores them at runtime.
+const noObjectArgs = {
+  response: { id: 'resp-1', timestamp: new Date(), modelId: 'google:decision' },
+  usage: {
+    inputTokens: 0,
+    inputTokenDetails: { noCacheTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    outputTokens: 0,
+    outputTokenDetails: { textTokens: 0, reasoningTokens: 0 },
+    totalTokens: 0,
+  },
+  finishReason: 'stop' as const,
+};
+const schemaOfCall = (callIndex = 0) =>
+  (mocks.generateText.mock.calls[callIndex]?.[0] as { output: { options: { schema: unknown } } })
+    .output.options.schema;
 
 describe('generateJson', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.generateText.mockResolvedValue({
-      output: { ok: true },
-      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-    });
+    mocks.generateText.mockResolvedValue({ output: decisionPayload, usage });
   });
 
-  it('resolves the model for the requested role and logs its id', async () => {
-    const result = await generateJson({ ...options, role: 'extraction' });
+  it('resolves the extraction model and returns the extraction contract', async () => {
+    mocks.generateText.mockResolvedValue({ output: extractionPayload, usage });
 
-    expect(result).toEqual({ ok: true });
+    const result = await generateJson({ ...base, role: 'extraction' });
+
+    expect(result).toEqual(extractionPayload);
     expect(mocks.getModelId).toHaveBeenCalledWith('extraction');
     expect(mocks.resolveModel).toHaveBeenCalledWith('extraction');
+    expect(schemaOfCall()).toBe(ResumeProfileExtraction);
     expect(mocks.generateText).toHaveBeenCalledWith(
       expect.objectContaining({ model: { modelId: 'extraction', provider: 'google' } }),
     );
@@ -69,12 +111,36 @@ describe('generateJson', () => {
     );
   });
 
-  it('sends the decision model — not the extraction model — on a decision request', async () => {
-    await generateJson({ ...options, role: 'decision' });
+  it('sends the decision model and decision contract — not the extraction ones', async () => {
+    const result = await generateJson({ ...base, role: 'decision' });
 
+    expect(result).toEqual(decisionPayload);
     expect(mocks.resolveModel).toHaveBeenCalledWith('decision');
+    expect(schemaOfCall()).toBe(AiDecision);
     expect(mocks.generateText).toHaveBeenCalledWith(
       expect.objectContaining({ model: { modelId: 'decision', provider: 'google' } }),
+    );
+  });
+
+  it('never parses a decision response with the extraction contract, even if a caller passes one', async () => {
+    mocks.generateText.mockResolvedValue({ output: extractionPayload, usage });
+
+    await expect(
+      generateJson({ ...base, role: 'decision', schema: ResumeProfileExtraction } as never),
+    ).rejects.toMatchObject({ code: 'ai_invalid_response' });
+    expect(schemaOfCall()).toBe(AiDecision);
+  });
+
+  it('rejects an invalid extraction payload with ai_invalid_response', async () => {
+    mocks.generateText.mockResolvedValue({ output: { full_name: 123 }, usage });
+
+    await expect(generateJson({ ...base, role: 'extraction' })).rejects.toMatchObject({
+      code: 'ai_invalid_response',
+      status: 502,
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_invalid_response',
+      expect.objectContaining({ role: 'extraction', modelId: 'google:extraction' }),
     );
   });
 
@@ -84,7 +150,7 @@ describe('generateJson', () => {
       usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
     });
 
-    await expect(generateJson({ ...options, role: 'decision' })).rejects.toMatchObject({
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
       code: 'ai_invalid_response',
     });
     expect(mocks.logError).toHaveBeenCalledWith(
@@ -93,12 +159,40 @@ describe('generateJson', () => {
     );
   });
 
+  it('maps a malformed provider response to ai_invalid_response without logging raw model text', async () => {
+    mocks.generateText.mockRejectedValue(new NoObjectGeneratedError(noObjectArgs));
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_invalid_response',
+      status: 502,
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_invalid_response',
+      expect.objectContaining({ role: 'decision', modelId: 'google:decision' }),
+    );
+    expect(JSON.stringify(mocks.logError.mock.calls)).not.toContain('RAW_MODEL_TEXT');
+  });
+
+  it('maps a missing provider output to ai_empty_response', async () => {
+    mocks.generateText.mockResolvedValue({
+      get output() {
+        throw new NoOutputGeneratedError();
+      },
+      usage,
+    });
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_empty_response',
+      status: 502,
+    });
+  });
+
   it('logs the requested role and resolved model on a provider failure', async () => {
     mocks.generateText.mockRejectedValue(
       Object.assign(new Error('bad request'), { statusCode: 400 }),
     );
 
-    await expect(generateJson({ ...options, role: 'decision' })).rejects.toMatchObject({
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
       code: 'ai_unavailable',
     });
     expect(mocks.logError).toHaveBeenCalledWith(
@@ -110,35 +204,30 @@ describe('generateJson', () => {
   it('keeps the distinct empty-response error and settles tokens', async () => {
     mocks.generateText.mockResolvedValue({ output: undefined, usage: undefined });
 
-    await expect(
-      generateJson({ ...options, role: 'decision', schema: schema.optional() }),
-    ).rejects.toMatchObject({ code: 'ai_empty_response', status: 502 });
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_empty_response',
+      status: 502,
+    });
     expect(mocks.settle).toHaveBeenCalledWith('user-1', 4_000, 0);
   });
 
-  it('rejects a schema-invalid response with ai_invalid_response', async () => {
-    mocks.generateText.mockResolvedValue({
-      output: { unexpected: true },
-      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+  it('rejects an unsupported role before reserving budget or calling the provider', async () => {
+    await expect(generateJson({ ...base, role: 'bogus' } as never)).rejects.toMatchObject({
+      code: 'ai_unsupported_role',
     });
-
-    await expect(generateJson({ ...options, role: 'decision' })).rejects.toMatchObject({
-      code: 'ai_invalid_response',
-      status: 502,
-    });
-    expect(mocks.insertValues).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'google:decision', total_tokens: 2 }),
-    );
+    expect(mocks.reserve).not.toHaveBeenCalled();
+    expect(mocks.generateText).not.toHaveBeenCalled();
   });
 
   it('retries only transport and provider-capacity failures', async () => {
-    await generateJson({ ...options, role: 'decision' });
+    await generateJson({ ...base, role: 'decision' });
     const shouldRetry = mocks.retryOptions?.shouldRetry;
     expect(shouldRetry).toBeTypeOf('function');
 
     const withStatus = (statusCode: number) => Object.assign(new Error('api'), { statusCode });
     expect(shouldRetry?.({ error: withStatus(429) })).toBe(true);
     expect(shouldRetry?.({ error: withStatus(503) })).toBe(true);
+    expect(shouldRetry?.({ error: new NoObjectGeneratedError(noObjectArgs) })).toBe(false);
     expect(shouldRetry?.({ error: withStatus(400) })).toBe(false);
     expect(shouldRetry?.({ error: new TypeError('network') })).toBe(true);
     expect(shouldRetry?.({ error: new Error('other') })).toBe(false);
@@ -151,13 +240,13 @@ describe('generateJson', () => {
 
     const rateLimited = Object.assign(new Error('rate limited'), { statusCode: 429 });
     mocks.generateText.mockRejectedValueOnce(rateLimited).mockResolvedValueOnce({
-      output: { ok: true },
-      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      output: decisionPayload,
+      usage,
     });
 
-    const result = await realGenerateJson({ ...options, role: 'decision' });
+    const result = await realGenerateJson({ ...base, role: 'decision' });
 
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual(decisionPayload);
     expect(mocks.generateText).toHaveBeenCalledTimes(2);
     // 15 measured tokens plus one failed attempt's 4_000-token reservation.
     expect(mocks.settle).toHaveBeenCalledWith('user-1', 4_000, 4_015);

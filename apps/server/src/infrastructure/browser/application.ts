@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 import { generateJson } from '../ai/generate.ts';
-import { AiDecision, AGENT_SYSTEM_PROMPT } from '../ai/prompts.ts';
+import { type AiDecision, AGENT_SYSTEM_PROMPT } from '../ai/prompts.ts';
 import { logger } from '../../lib/logger.ts';
 
 export type ApplicationOutcome =
@@ -44,7 +44,6 @@ const defaultDecide: Decide = (input) =>
     role: 'decision',
     prompt: input.prompt,
     userId: input.userId,
-    schema: AiDecision,
     imageBase64: input.imageBase64,
     system: AGENT_SYSTEM_PROMPT,
   });
