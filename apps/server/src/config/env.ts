@@ -37,6 +37,8 @@ const EnvSchema = z
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
     AI_DECISION_MODEL: z.string().min(1).default('google:gemini-2.5-flash'),
     AI_EXTRACTION_MODEL: z.string().min(1).default('google:gemini-2.5-flash'),
+    // Opt-in decision fallback (issue #108): unset means no substitution, ever.
+    AI_DECISION_FALLBACK_MODEL: z.string().min(1).optional(),
     DAILY_TOKEN_BUDGET: z.coerce.number().int().positive().default(1_000_000),
 
     // HTTP
@@ -60,17 +62,17 @@ const EnvSchema = z
     BROWSER_TIMEOUT_MS: z.coerce.number().int().min(1000).default(30_000),
   })
   .superRefine((env, ctx) => {
-    for (const role of AI_MODEL_ROLES) {
+    const validateModel = (value: string, role: string) => {
       // A bare provider (`google:`) must fail: the model id after the prefix is required.
-      if (!/^(google|openai|anthropic):.+$/.test(env[role])) {
+      if (!/^(google|openai|anthropic):.+$/.test(value)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [role],
           message: `${role} must be provider:model (google, openai, or anthropic)`,
         });
-        continue;
+        return;
       }
-      const provider = env[role].split(':')[0] as AiProvider;
+      const provider = value.split(':')[0] as AiProvider;
       const key = PROVIDER_API_KEYS[provider];
       if (!env[key]) {
         ctx.addIssue({
@@ -79,6 +81,10 @@ const EnvSchema = z
           message: `${key} is required when ${role} uses ${provider}`,
         });
       }
+    };
+    for (const role of AI_MODEL_ROLES) validateModel(env[role], role);
+    if (env.AI_DECISION_FALLBACK_MODEL) {
+      validateModel(env.AI_DECISION_FALLBACK_MODEL, 'AI_DECISION_FALLBACK_MODEL');
     }
   });
 

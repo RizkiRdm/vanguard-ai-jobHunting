@@ -59,6 +59,32 @@ describe('parseEnv', () => {
     ).toBe('google:gemini-2.5-flash');
   });
 
+  it('defaults to no decision fallback model', () => {
+    expect(parseEnv({ ...REQUIRED }).AI_DECISION_FALLBACK_MODEL).toBeUndefined();
+  });
+
+  it('accepts a valid decision fallback model with its provider key', () => {
+    expect(
+      parseEnv({
+        ...REQUIRED,
+        OPENAI_API_KEY: 'key',
+        AI_DECISION_FALLBACK_MODEL: 'openai:gpt-5-mini',
+      }).AI_DECISION_FALLBACK_MODEL,
+    ).toBe('openai:gpt-5-mini');
+  });
+
+  it('rejects a malformed decision fallback model', () => {
+    expect(() => parseEnv({ ...REQUIRED, AI_DECISION_FALLBACK_MODEL: 'openai:' })).toThrow(
+      /AI_DECISION_FALLBACK_MODEL must be provider:model/,
+    );
+  });
+
+  it('requires the fallback provider key', () => {
+    expect(() =>
+      parseEnv({ ...REQUIRED, AI_DECISION_FALLBACK_MODEL: 'openai:gpt-5-mini' }),
+    ).toThrow(/OPENAI_API_KEY is required when AI_DECISION_FALLBACK_MODEL uses openai/);
+  });
+
   it('rejects the removed AI_MODEL variable', () => {
     expect(() => parseEnv({ ...REQUIRED, AI_MODEL: 'gemini-2.0-flash' })).toThrow(
       /AI_MODEL has been removed.*AI_DECISION_MODEL.*AI_EXTRACTION_MODEL/,

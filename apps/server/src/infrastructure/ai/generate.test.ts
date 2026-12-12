@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   generateText: vi.fn(),
   getModelId: vi.fn((role: string) => `google:${role}`),
-  resolveModel: vi.fn((role: string) => ({ modelId: role, provider: 'google' })),
+  resolveModelById: vi.fn((modelId: string) => ({ modelId, provider: 'google' })),
+  getFallbackModelId: vi.fn(() => undefined as string | undefined),
   reserve: vi.fn(async () => true),
   settle: vi.fn(async () => undefined),
   insertValues: vi.fn(),
@@ -58,7 +59,8 @@ vi.mock('../queue.ts', () => ({
 }));
 vi.mock('./models.ts', () => ({
   getModelId: mocks.getModelId,
-  resolveModel: mocks.resolveModel,
+  resolveModelById: mocks.resolveModelById,
+  getFallbackModelId: mocks.getFallbackModelId,
 }));
 vi.mock('../../lib/logger.ts', () => ({
   logger: { error: mocks.logError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -91,6 +93,7 @@ const schemaOfCall = (callIndex = 0) =>
 describe('generateJson', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getFallbackModelId.mockReturnValue(undefined);
     mocks.generateText.mockResolvedValue({ output: decisionPayload, usage });
   });
 
@@ -101,10 +104,10 @@ describe('generateJson', () => {
 
     expect(result).toEqual(extractionPayload);
     expect(mocks.getModelId).toHaveBeenCalledWith('extraction');
-    expect(mocks.resolveModel).toHaveBeenCalledWith('extraction');
+    expect(mocks.resolveModelById).toHaveBeenCalledWith('google:extraction');
     expect(schemaOfCall()).toBe(ResumeProfileExtraction);
     expect(mocks.generateText).toHaveBeenCalledWith(
-      expect.objectContaining({ model: { modelId: 'extraction', provider: 'google' } }),
+      expect.objectContaining({ model: { modelId: 'google:extraction', provider: 'google' } }),
     );
     expect(mocks.insertValues).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'google:extraction', total_tokens: 15 }),
@@ -115,10 +118,10 @@ describe('generateJson', () => {
     const result = await generateJson({ ...base, role: 'decision' });
 
     expect(result).toEqual(decisionPayload);
-    expect(mocks.resolveModel).toHaveBeenCalledWith('decision');
+    expect(mocks.resolveModelById).toHaveBeenCalledWith('google:decision');
     expect(schemaOfCall()).toBe(AiDecision);
     expect(mocks.generateText).toHaveBeenCalledWith(
-      expect.objectContaining({ model: { modelId: 'decision', provider: 'google' } }),
+      expect.objectContaining({ model: { modelId: 'google:decision', provider: 'google' } }),
     );
   });
 
@@ -252,6 +255,102 @@ describe('generateJson', () => {
     expect(mocks.settle).toHaveBeenCalledWith('user-1', 4_000, 4_015);
     expect(mocks.insertValues).toHaveBeenCalledWith(
       expect.objectContaining({ total_tokens: 4_015 }),
+    );
+  });
+
+  it('falls back once to the configured fallback after a transient failure', async () => {
+    mocks.getFallbackModelId.mockReturnValue('openai:gpt-5-fallback');
+    mocks.generateText
+      .mockRejectedValueOnce(Object.assign(new Error('rate limited'), { statusCode: 429 }))
+      .mockResolvedValueOnce({ output: decisionPayload, usage });
+
+    const result = await generateJson({ ...base, role: 'decision' });
+
+    expect(result).toEqual(decisionPayload);
+    expect(mocks.getFallbackModelId).toHaveBeenCalledWith('decision');
+    expect(mocks.resolveModelById).toHaveBeenCalledWith('openai:gpt-5-fallback');
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_fallback_used',
+      expect.objectContaining({
+        role: 'decision',
+        requestedModelId: 'google:decision',
+        effectiveModelId: 'openai:gpt-5-fallback',
+        reason: 'transient_provider_failure',
+      }),
+    );
+    // Usage log records the model that actually executed, not the requested one.
+    expect(mocks.insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'openai:gpt-5-fallback', total_tokens: 4_015 }),
+    );
+  });
+
+  it('does not fall back when no fallback model is configured', async () => {
+    mocks.generateText.mockRejectedValue(
+      Object.assign(new Error('rate limited'), { statusCode: 429 }),
+    );
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_unavailable',
+    });
+    expect(mocks.generateText).toHaveBeenCalledTimes(1);
+    expect(mocks.logError).not.toHaveBeenCalledWith('ai_fallback_used', expect.anything());
+  });
+
+  it('never falls back on a malformed response, even with a fallback configured', async () => {
+    mocks.getFallbackModelId.mockReturnValue('openai:gpt-5-fallback');
+    mocks.generateText.mockRejectedValue(new NoObjectGeneratedError(noObjectArgs));
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_invalid_response',
+    });
+    expect(mocks.generateText).toHaveBeenCalledTimes(1);
+    expect(mocks.logError).not.toHaveBeenCalledWith('ai_fallback_used', expect.anything());
+  });
+
+  it('skips a fallback identical to the requested model', async () => {
+    mocks.getFallbackModelId.mockReturnValue('google:decision');
+    mocks.generateText.mockRejectedValue(
+      Object.assign(new Error('rate limited'), { statusCode: 429 }),
+    );
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_unavailable',
+    });
+    expect(mocks.generateText).toHaveBeenCalledTimes(1);
+    expect(mocks.logError).not.toHaveBeenCalledWith('ai_fallback_used', expect.anything());
+  });
+
+  it('reports the fallback as the executed model when the fallback attempt fails', async () => {
+    mocks.getFallbackModelId.mockReturnValue('openai:gpt-5-fallback');
+    mocks.generateText
+      .mockRejectedValueOnce(Object.assign(new Error('rate limited'), { statusCode: 429 }))
+      .mockRejectedValueOnce(new Error('network down'));
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_unavailable',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_request_failed',
+      expect.objectContaining({ role: 'decision', modelId: 'openai:gpt-5-fallback' }),
+    );
+    expect(mocks.settle).toHaveBeenCalledWith('user-1', 4_000, 8_000);
+    expect(mocks.insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'openai:gpt-5-fallback', total_tokens: 8_000 }),
+    );
+  });
+
+  it('keeps the invalid-response error when the fallback returns a bad payload', async () => {
+    mocks.getFallbackModelId.mockReturnValue('openai:gpt-5-fallback');
+    mocks.generateText
+      .mockRejectedValueOnce(Object.assign(new Error('rate limited'), { statusCode: 429 }))
+      .mockResolvedValueOnce({ output: { unexpected: true }, usage });
+
+    await expect(generateJson({ ...base, role: 'decision' })).rejects.toMatchObject({
+      code: 'ai_invalid_response',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'ai_invalid_response',
+      expect.objectContaining({ role: 'decision', modelId: 'openai:gpt-5-fallback' }),
     );
   });
 });

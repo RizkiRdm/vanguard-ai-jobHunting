@@ -25,6 +25,20 @@ export function getModelId(role: AiModelRole): AiModelId {
   return getEnv()[MODEL_ROLES[role]] as AiModelId;
 }
 
+export function resolveModelById(modelId: AiModelId) {
+  return registry.languageModel(modelId);
+}
+
 export function resolveModel(role: AiModelRole) {
-  return registry.languageModel(getModelId(role));
+  return resolveModelById(getModelId(role));
+}
+
+/**
+ * Explicit opt-in fallback (issue #108): decision mode only, unset by default.
+ * Extraction never falls back. Callers must log requested vs effective model.
+ */
+export function getFallbackModelId(role: AiModelRole): AiModelId | undefined {
+  return role === 'decision'
+    ? (getEnv().AI_DECISION_FALLBACK_MODEL as AiModelId | undefined)
+    : undefined;
 }

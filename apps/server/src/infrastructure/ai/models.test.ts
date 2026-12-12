@@ -54,4 +54,24 @@ describe('model router', () => {
     expect(models.resolveModel('decision')).toHaveProperty('modelId', 'gpt-5-decision');
     expect(models.resolveModel('extraction')).toHaveProperty('modelId', 'gemini-2.5-flash');
   });
+
+  it('exposes a decision-only fallback model when configured', () => {
+    setEnv(
+      parseEnv({
+        ...BASE,
+        GEMINI_API_KEY: 'gemini-key',
+        OPENAI_API_KEY: 'openai-key',
+        AI_DECISION_FALLBACK_MODEL: 'openai:gpt-5-mini',
+      }),
+    );
+    expect(models.getFallbackModelId('decision')).toBe('openai:gpt-5-mini');
+    expect(models.getFallbackModelId('extraction')).toBeUndefined();
+    expect(models.resolveModelById('openai:gpt-5-mini')).toHaveProperty('modelId', 'gpt-5-mini');
+  });
+
+  it('defaults to no fallback model for any role', () => {
+    setEnv(parseEnv({ ...BASE, GEMINI_API_KEY: 'gemini-key' }));
+    expect(models.getFallbackModelId('decision')).toBeUndefined();
+    expect(models.getFallbackModelId('extraction')).toBeUndefined();
+  });
 });

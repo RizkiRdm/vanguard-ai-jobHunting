@@ -7,8 +7,8 @@ import { getDrizzle } from '../../lib/db.ts';
 import { logger } from '../../lib/logger.ts';
 import { AppError } from '../../lib/errors.ts';
 import * as queue from '../queue.ts';
-import { getModelId, resolveModel } from './models.ts';
-import type { AiModelRole } from './models.ts';
+import { getFallbackModelId, getModelId, resolveModelById } from './models.ts';
+import type { AiModelId, AiModelRole } from './models.ts';
 import { AiDecision, ResumeProfileExtraction } from './prompts.ts';
 
 /** Tokens reserved before a call so concurrent requests cannot overspend the cap. */
@@ -80,6 +80,11 @@ function isRetryableModelError(error: Error): boolean {
  * Budget is reserved atomically before the call (a single conditional UPDATE in
  * Postgres) and settled with the real usage afterwards, so parallel workers
  * cannot spend past the daily cap.
+ *
+ * Fallback policy (issue #108): same-model retries first; a configured
+ * decision fallback runs once, only on transient provider failure — never on
+ * parse or configuration errors. Fallback use is logged with requested and
+ * effective models, and the usage log records the effective model.
  */
 export async function generateJson<R extends AiModelRole>(
   options: Omit<GenerateOptions, 'role'> & { role: R },
@@ -109,23 +114,47 @@ export async function generateJson<R extends AiModelRole>(
   let completionTokens = 0;
   let totalTokens = 0;
   let failedAttempts = 0;
+  let effectiveModelId: AiModelId = modelId;
+
+  // One provider attempt against an explicit model; failures still spend tokens.
+  const callModel = async (requestedModelId: AiModelId) => {
+    try {
+      return await generateText({
+        model: resolveModelById(requestedModelId),
+        messages: [{ role: 'user', content: buildContent(options) }],
+        ...(options.system ? { system: options.system } : {}),
+        // schema is bound to options.role above; cast only collapses the union for the SDK.
+        output: Output.object({ schema: schema as z.ZodTypeAny }),
+      });
+    } catch (error) {
+      // A failed attempt still spends provider tokens; its reservation is charged below.
+      failedAttempts += 1;
+      throw error;
+    }
+  };
 
   try {
-    const result = await pRetry(async () => {
-      try {
-        return await generateText({
-          model: resolveModel(options.role),
-          messages: [{ role: 'user', content: buildContent(options) }],
-          ...(options.system ? { system: options.system } : {}),
-          // schema is bound to options.role above; cast only collapses the union for the SDK.
-          output: Output.object({ schema: schema as z.ZodTypeAny }),
-        });
-      } catch (error) {
-        // A failed attempt still spends provider tokens; its reservation is charged below.
-        failedAttempts += 1;
+    let result: Awaited<ReturnType<typeof callModel>>;
+    try {
+      result = await pRetry(() => callModel(modelId), RETRY_OPTIONS);
+    } catch (error) {
+      // Parse-class failures never substitute models (issue #108). Only a
+      // transient provider failure, after same-model retries, may fall back.
+      if (NoObjectGeneratedError.isInstance(error) || NoOutputGeneratedError.isInstance(error)) {
         throw error;
       }
-    }, RETRY_OPTIONS);
+      const fallbackModelId = getFallbackModelId(options.role);
+      if (!fallbackModelId || fallbackModelId === modelId) throw error;
+      logger.error('ai_fallback_used', {
+        userId: options.userId,
+        role: options.role,
+        requestedModelId: modelId,
+        effectiveModelId: fallbackModelId,
+        reason: 'transient_provider_failure',
+      });
+      effectiveModelId = fallbackModelId;
+      result = await callModel(fallbackModelId);
+    }
 
     const usage = result.usage;
     promptTokens = usage?.inputTokens ?? 0;
@@ -135,7 +164,11 @@ export async function generateJson<R extends AiModelRole>(
     // Accessing output throws NoOutputGeneratedError when the provider returned none.
     const output = result.output;
     if (!output) {
-      logger.error('ai_empty_response', { userId: options.userId, role: options.role, modelId });
+      logger.error('ai_empty_response', {
+        userId: options.userId,
+        role: options.role,
+        modelId: effectiveModelId,
+      });
       throw new AppError(502, 'ai_empty_response', 'AI returned an empty response.');
     }
     const parsed = schema.safeParse(output);
@@ -143,7 +176,7 @@ export async function generateJson<R extends AiModelRole>(
       logger.error('ai_invalid_response', {
         userId: options.userId,
         role: options.role,
-        modelId,
+        modelId: effectiveModelId,
         issues: parsed.error.issues,
       });
       throw new AppError(502, 'ai_invalid_response', 'AI returned an unexpected format.');
@@ -156,19 +189,23 @@ export async function generateJson<R extends AiModelRole>(
       logger.error('ai_invalid_response', {
         userId: options.userId,
         role: options.role,
-        modelId,
+        modelId: effectiveModelId,
         finishReason: error.finishReason,
       });
       throw new AppError(502, 'ai_invalid_response', 'AI returned an unexpected format.');
     }
     if (NoOutputGeneratedError.isInstance(error)) {
-      logger.error('ai_empty_response', { userId: options.userId, role: options.role, modelId });
+      logger.error('ai_empty_response', {
+        userId: options.userId,
+        role: options.role,
+        modelId: effectiveModelId,
+      });
       throw new AppError(502, 'ai_empty_response', 'AI returned an empty response.');
     }
     logger.error('ai_request_failed', {
       userId: options.userId,
       role: options.role,
-      modelId,
+      modelId: effectiveModelId,
       error: error instanceof Error ? error.message : String(error),
     });
     throw new AppError(502, 'ai_unavailable', 'AI provider is unavailable.');
@@ -178,7 +215,7 @@ export async function generateJson<R extends AiModelRole>(
     await queue.settleLlmTokens(options.userId, RESERVATION_TOKENS, chargedTokens);
     await db.insert(llmUsageLog).values({
       user_id: options.userId,
-      model: modelId,
+      model: effectiveModelId,
       prompt_tokens: promptTokens,
       completion_tokens: completionTokens,
       total_tokens: chargedTokens,
