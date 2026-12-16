@@ -46,6 +46,15 @@ describe('discovery', () => {
         expect(unwrapRedirect(target)).toBeNull();
       },
     );
+
+    it.each([
+      'http://169.254.169.254/latest/meta-data/',
+      'http://127.0.0.1/jobs/1',
+      'http://localhost:3000/jobs/1',
+    ])('rejects prohibited destination %s', (target) => {
+      expect(unwrapRedirect(`/l/?uddg=${encodeURIComponent(target)}`)).toBeNull();
+      expect(unwrapRedirect(target)).toBeNull();
+    });
   });
 
   describe('searchJobs', () => {

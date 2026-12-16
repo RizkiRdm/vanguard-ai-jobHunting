@@ -21,8 +21,13 @@ export const DiscoveryPayload = z.object({
 });
 export type DiscoveryPayload = z.infer<typeof DiscoveryPayload>;
 
+const HttpUrl = z
+  .string()
+  .url()
+  .refine((value) => /^https?:\/\//i.test(value), 'URL must use http or https');
+
 export const ApplyPayload = z.object({
-  source_url: z.string().url(),
+  source_url: HttpUrl,
   title: z.string().nullable().optional(),
   company: z.string().nullable().optional(),
   // Merged in by resume_task when a human answers a parked task.
@@ -135,7 +140,7 @@ export const DiscoverRequest = z.object({
 export type DiscoverRequest = z.infer<typeof DiscoverRequest>;
 
 export const ApplyRequest = z.object({
-  source_url: z.string().url(),
+  source_url: HttpUrl,
   title: z.string().min(1).max(200).optional(),
   company: z.string().max(200).optional(),
 });

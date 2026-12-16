@@ -1,5 +1,6 @@
 import { chromium, type BrowserContext, type Page } from 'playwright';
 import { getEnv } from '../../config/env.ts';
+import { createDestinationGuard } from './url-policy.ts';
 
 export interface BrowserSession {
   page: Page;
@@ -30,6 +31,8 @@ export async function openSession(_userId?: string): Promise<BrowserSession> {
   context.setDefaultTimeout(env.BROWSER_TIMEOUT_MS);
 
   const page = await context.newPage();
+  // SSRF guard: every navigation (including redirect hops) must pass destination policy.
+  await page.route('**/*', createDestinationGuard());
 
   return {
     page,

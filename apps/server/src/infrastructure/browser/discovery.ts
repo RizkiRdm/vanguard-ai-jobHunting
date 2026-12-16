@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { logger } from '../../lib/logger.ts';
+import { passesLiteralPolicy } from './url-policy.ts';
 
 export interface JobCandidate {
   title: string;
@@ -40,9 +41,11 @@ export const SEARCH_ENDPOINTS = [
 
 /**
  * Resolves a result href to its job destination, or null when the destination is
- * malformed or not http(s). `searchParams.get` already percent-decodes the uddg
- * target exactly once — decoding again would corrupt targets whose URLs contain
- * literal %XX sequences, so the parsed value is used as-is.
+ * malformed, not http(s), or a prohibited literal destination (SSRF policy;
+ * hostname DNS is checked again at navigation time). `searchParams.get`
+ * already percent-decodes the uddg target exactly once — decoding again would
+ * corrupt targets whose URLs contain literal %XX sequences, so the parsed
+ * value is used as-is.
  */
 export function unwrapRedirect(
   href: string,
@@ -51,7 +54,7 @@ export function unwrapRedirect(
   try {
     const target = new URL(href, baseUrl).searchParams.get('uddg');
     const parsed = new URL(target ?? href);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+    return passesLiteralPolicy(parsed.href) ? parsed.href : null;
   } catch {
     return null;
   }

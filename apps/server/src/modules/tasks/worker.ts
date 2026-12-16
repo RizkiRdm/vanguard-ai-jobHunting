@@ -7,6 +7,7 @@ import * as queue from '../../infrastructure/queue.ts';
 import { openSession } from '../../infrastructure/browser/session.ts';
 import { searchJobs } from '../../infrastructure/browser/discovery.ts';
 import { runApplication } from '../../infrastructure/browser/application.ts';
+import { isAllowedDestination } from '../../infrastructure/browser/url-policy.ts';
 import { insertJob } from '../jobs/repository.ts';
 import { getProfile } from '../profile/repository.ts';
 import * as repo from './repository.ts';
@@ -63,6 +64,14 @@ async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
 async function runApplicationTask(task: Task, workerId: string): Promise<void> {
   const payload = parseApplyPayload(task.payload);
   const url = payload.source_url;
+
+  // Fail before launching a browser when the user-supplied URL is not a
+  // public http(s) destination; the session route guard re-checks every
+  // navigation and redirect hop during the run.
+  if (!(await isAllowedDestination(url))) {
+    log.warn('application_destination_blocked', { taskId: task.id });
+    throw new Error('Destination URL blocked by SSRF policy');
+  }
 
   const profile = await getProfile(task.user_id);
   const approved = Boolean(task.approval && 'approved_at' in task.approval);
