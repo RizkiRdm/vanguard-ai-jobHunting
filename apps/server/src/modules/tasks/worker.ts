@@ -32,7 +32,9 @@ export class LeaseLostError extends Error {
 export type OwnershipChecker = () => void;
 
 async function retryOrFail(task: Task, workerId: string, error: string): Promise<void> {
-  await queue.retryTask(task.id, workerId, error, task.attempts);
+  // attempts counts prior failures; retry_task records this one, so backoff
+  // is based on the count including the failure that just happened.
+  await queue.retryTask(task.id, workerId, error, task.attempts + 1);
 }
 
 async function downloadResume(

@@ -52,6 +52,8 @@ const EnvSchema = z
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
     WORKER_POLL_MS: z.coerce.number().int().min(100).default(2000),
     TASK_LEASE_SECONDS: z.coerce.number().int().min(30).default(180),
+    // Failed executions allowed before a task is marked failed; human-input
+    // pauses/resumes do not consume attempts (see 20260101000006 migration).
     TASK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
 
     // Browser

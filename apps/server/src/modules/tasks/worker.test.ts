@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@vanguard/contracts';
+import type * as Queue from '../../infrastructure/queue.ts';
 import type * as UrlPolicy from '../../infrastructure/browser/url-policy.ts';
 import type * as TaskRepo from './repository.ts';
 import { TaskWorker } from './worker.ts';
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   insertJob: vi.fn(),
   runApplication: vi.fn(),
   finishTask: vi.fn(),
+  retryTask: vi.fn(),
   getProfile: vi.fn(),
   isAllowedDestination: vi.fn(),
 }));
@@ -57,6 +59,11 @@ vi.mock('../jobs/repository.ts', () => ({
 vi.mock('../profile/repository.ts', () => ({
   getProfile: mocks.getProfile,
 }));
+
+vi.mock('../../infrastructure/queue.ts', async (importOriginal) => {
+  const orig = await importOriginal<typeof Queue>();
+  return { ...orig, retryTask: mocks.retryTask };
+});
 
 vi.mock('./repository.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof TaskRepo>();
@@ -119,6 +126,8 @@ beforeEach(() => {
   mocks.runApplication.mockResolvedValue({ kind: 'submitted' });
   mocks.finishTask.mockReset();
   mocks.finishTask.mockResolvedValue(true);
+  mocks.retryTask.mockReset();
+  mocks.retryTask.mockResolvedValue(undefined);
   mocks.getProfile.mockReset();
   mocks.getProfile.mockResolvedValue(null);
   mocks.isAllowedDestination.mockReset();
@@ -301,5 +310,32 @@ describe('TaskWorker loop with injected deps', () => {
     expect(mocks.close).toHaveBeenCalledTimes(1);
     expect(logEvents('warn')).toContain('application_finish_rejected');
     expect(logEvents('info')).not.toContain('application_submitted');
+  });
+
+  it('passes the failure count including this failure to retry backoff', async () => {
+    const running: Task = { ...fakeTask, attempts: 2 };
+    let claims = 0;
+    const worker = new TaskWorker('w-test', {
+      config: { concurrency: 1, pollMs: 1, leaseSeconds: 30 },
+      claim: async () => {
+        if (claims++ > 0) {
+          worker.stop();
+          return null;
+        }
+        return running;
+      },
+      heartbeat: async () => true,
+      finish: async () => true,
+      reclaim: async () => 0,
+      runDiscovery: async () => {
+        throw new Error('boom');
+      },
+    });
+
+    await worker.run();
+
+    expect(mocks.retryTask).toHaveBeenCalledTimes(1);
+    expect(mocks.retryTask).toHaveBeenCalledWith(running.id, 'w-test', 'boom', 3);
+    expect(logEvents('error')).toContain('task_failed');
   });
 });

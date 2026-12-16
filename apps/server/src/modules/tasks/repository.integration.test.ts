@@ -10,8 +10,10 @@ import {
   insertTask,
   findTask,
   listTasks,
+  reclaimExpiredTasks,
   resumeTask,
 } from '../tasks/repository.ts';
+import { requestApproval, retryTask } from '../../infrastructure/queue.ts';
 import { insertJob, listJobsByTask } from '../jobs/repository.ts';
 import { ensureUserRow, getProfile, upsertProfile } from '../profile/repository.ts';
 import { runMigrations } from '../../scripts/migrate.ts';
@@ -70,7 +72,8 @@ suite('task queue and repositories against Postgres', () => {
 
     const claimed = await claimNextTask('worker-test', 60);
     expect(claimed?.id).toBe(created.id);
-    expect(claimed?.attempts).toBe(1);
+    // attempts counts failed executions; claiming alone does not consume one.
+    expect(claimed?.attempts).toBe(0);
 
     const others = await claimNextTask('worker-other', 60);
     expect(others?.id).not.toBe(created.id);
@@ -123,5 +126,56 @@ suite('task queue and repositories against Postgres', () => {
     const cleared = await upsertProfile(userA, { full_name: 'Ada', skills: [] });
     expect(cleared.summary).toBeNull();
     expect((await getProfile(userA))?.full_name).toBe('Ada');
+  });
+
+  it('counts only failed executions toward max_attempts, not claims or resumes', async () => {
+    const sql = getDb();
+    // Earlier tests leave queued tasks behind; claim order is by created_at.
+    await sql`update public.tasks set status = 'cancelled' where user_id = ${userA} and status = 'queued'`;
+
+    const task = await insertTask({ userId: userA, type: 'apply', payload: {}, maxAttempts: 2 });
+    expect((await claimNextTask('worker-test', 60))?.attempts).toBe(0);
+
+    await requestApproval(task.id, 'worker-test', 'needs input', { kind: 'input' });
+    expect(await resumeTask(task.id, userA, { answer: 'x' })).toBe(true);
+    expect((await claimNextTask('worker-test', 60))?.attempts).toBe(0);
+
+    // attempts=0 makes queue.retryTask use zero backoff, keeping the retry claimable.
+    await retryTask(task.id, 'worker-test', 'boom', 0);
+    const afterFirst = await findTask(userA, task.id);
+    expect(afterFirst?.status).toBe('queued');
+    expect(afterFirst?.attempts).toBe(1);
+
+    expect((await claimNextTask('worker-test', 60))?.id).toBe(task.id);
+    await retryTask(task.id, 'worker-test', 'boom again', 0);
+    const exhausted = await findTask(userA, task.id);
+    expect(exhausted?.status).toBe('failed');
+    expect(exhausted?.attempts).toBe(2);
+  });
+
+  it('counts a reclaimed crashed execution as a failed attempt', async () => {
+    const sql = getDb();
+    await sql`update public.tasks set status = 'cancelled' where user_id = ${userA} and status = 'queued'`;
+
+    const task = await insertTask({
+      userId: userA,
+      type: 'discover',
+      payload: {},
+      maxAttempts: 2,
+    });
+    await claimNextTask('worker-test', 60);
+    await sql`update public.tasks set lease_expires_at = now() - interval '1 second' where id = ${task.id}`;
+    await reclaimExpiredTasks();
+    const afterReclaim = await findTask(userA, task.id);
+    expect(afterReclaim?.status).toBe('queued');
+    expect(afterReclaim?.attempts).toBe(1);
+
+    await sql`update public.tasks set next_run_at = now() where id = ${task.id}`;
+    await claimNextTask('worker-test', 60);
+    await sql`update public.tasks set lease_expires_at = now() - interval '1 second' where id = ${task.id}`;
+    await reclaimExpiredTasks();
+    const exhausted = await findTask(userA, task.id);
+    expect(exhausted?.status).toBe('failed');
+    expect(exhausted?.attempts).toBe(2);
   });
 });

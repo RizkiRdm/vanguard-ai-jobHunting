@@ -106,6 +106,18 @@ describe('parseEnv', () => {
   it('reads BROWSER_HEADLESS=false as false', () => {
     expect(parseEnv({ ...REQUIRED, BROWSER_HEADLESS: 'false' }).BROWSER_HEADLESS).toBe(false);
   });
+
+  it('defaults TASK_MAX_ATTEMPTS to 3 and accepts configured values', () => {
+    expect(parseEnv({ ...REQUIRED }).TASK_MAX_ATTEMPTS).toBe(3);
+    expect(parseEnv({ ...REQUIRED, TASK_MAX_ATTEMPTS: '5' }).TASK_MAX_ATTEMPTS).toBe(5);
+    expect(parseEnv({ ...REQUIRED, TASK_MAX_ATTEMPTS: '1' }).TASK_MAX_ATTEMPTS).toBe(1);
+  });
+
+  it('rejects out-of-range TASK_MAX_ATTEMPTS instead of falling back', () => {
+    expect(() => parseEnv({ ...REQUIRED, TASK_MAX_ATTEMPTS: '0' })).toThrow(/TASK_MAX_ATTEMPTS/);
+    expect(() => parseEnv({ ...REQUIRED, TASK_MAX_ATTEMPTS: '11' })).toThrow(/TASK_MAX_ATTEMPTS/);
+    expect(() => parseEnv({ ...REQUIRED, TASK_MAX_ATTEMPTS: 'abc' })).toThrow(/TASK_MAX_ATTEMPTS/);
+  });
 });
 
 describe('getEnv', () => {

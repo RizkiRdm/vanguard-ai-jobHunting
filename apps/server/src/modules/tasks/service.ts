@@ -1,5 +1,6 @@
 import type { ApplyRequest, DiscoverRequest, Task } from '@vanguard/contracts';
 import { parseApplyPayload, parseDiscoveryPayload } from '@vanguard/contracts';
+import { getEnv } from '../../config/env.ts';
 import { AppError } from '../../lib/errors.ts';
 import * as repo from './repository.ts';
 
@@ -7,6 +8,7 @@ export async function createDiscoveryTask(userId: string, input: DiscoverRequest
   return repo.insertTask({
     userId,
     type: 'discover',
+    maxAttempts: getEnv().TASK_MAX_ATTEMPTS,
     payload: parseDiscoveryPayload({ query: input.query, limit: input.limit }),
   });
 }
@@ -15,6 +17,7 @@ export async function createApplyTask(userId: string, input: ApplyRequest): Prom
   return repo.insertTask({
     userId,
     type: 'apply',
+    maxAttempts: getEnv().TASK_MAX_ATTEMPTS,
     payload: parseApplyPayload({
       source_url: input.source_url,
       title: input.title ?? null,
