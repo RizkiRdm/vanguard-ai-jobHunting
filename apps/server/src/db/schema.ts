@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -95,7 +96,10 @@ export const jobs = pgTable(
     description: text('description'),
     created_at: createdAt,
   },
-  (table) => [index('jobs_user_idx').on(table.user_id, table.created_at)],
+  (table) => [
+    index('jobs_user_idx').on(table.user_id, table.created_at),
+    uniqueIndex('jobs_user_canonical_url_idx').on(table.user_id, table.source_url),
+  ],
 );
 
 export const documents = pgTable(

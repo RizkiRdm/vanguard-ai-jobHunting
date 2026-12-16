@@ -17,6 +17,45 @@ function mapJob(row: JobRow): Job {
   };
 }
 
+const TRACKING_PARAMS = new Set([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'fbclid',
+  'gclid',
+  'gclsrc',
+  'dclid',
+  'msclkid',
+  'igshid',
+  'mc_cid',
+  'mc_eid',
+  'ref',
+  'ref_src',
+]);
+
+/**
+ * Canonical identity for a job URL under the (user_id, source_url) unique
+ * index: https scheme, lowercase host, no fragment, no default port, no
+ * trailing path slash, known tracking params removed. Path case, query
+ * values and parameter order are preserved, so different jobs never merge
+ * merely for looking similar. Throws on malformed input (fail loud).
+ * Migration 20260101000007 mirrors these rules in SQL for existing rows.
+ */
+export function canonicalizeJobUrl(raw: string): string {
+  const url = new URL(raw);
+  url.protocol = 'https:';
+  url.hash = '';
+  for (const key of new Set(url.searchParams.keys())) {
+    if (TRACKING_PARAMS.has(key.toLowerCase())) url.searchParams.delete(key);
+  }
+  if (url.pathname.length > 1) {
+    url.pathname = url.pathname.replace(/\/+$/, '');
+  }
+  return url.href;
+}
+
 export async function insertJob(input: {
   userId: string;
   taskId?: string | null;
@@ -26,21 +65,34 @@ export async function insertJob(input: {
   location?: string | null;
   description?: string | null;
 }): Promise<Job> {
-  const rows = await getDrizzle()
+  const canonicalUrl = canonicalizeJobUrl(input.sourceUrl);
+  const db = getDrizzle();
+  const rows = await db
     .insert(jobs)
     .values({
       user_id: input.userId,
       task_id: input.taskId ?? null,
-      source_url: input.sourceUrl,
+      source_url: canonicalUrl,
       title: input.title,
       company: input.company ?? null,
       location: input.location ?? null,
       description: input.description ?? null,
     })
+    .onConflictDoNothing({ target: [jobs.user_id, jobs.source_url] })
     .returning();
   const row = rows[0];
-  if (!row) throw new Error('Failed to insert job');
-  return mapJob(row);
+  if (row) return mapJob(row);
+
+  // Same canonical URL already stored for this user (task retry or a
+  // concurrent discovery write): return the existing row, never a duplicate.
+  const existing = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.user_id, input.userId), eq(jobs.source_url, canonicalUrl)))
+    .limit(1);
+  const found = existing[0];
+  if (!found) throw new Error('Failed to insert job');
+  return mapJob(found);
 }
 
 export async function listJobs(userId: string, limit = 100): Promise<Job[]> {

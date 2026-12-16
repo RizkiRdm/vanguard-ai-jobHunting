@@ -115,6 +115,45 @@ suite('task queue and repositories against Postgres', () => {
     expect(await listJobsByTask(userB, task.id)).toEqual([]);
   });
 
+  it('insertJob deduplicates per user canonical URL, including concurrent writes', async () => {
+    const sql = getDb();
+    const first = await insertJob({
+      userId: userA,
+      sourceUrl: 'http://EXAMPLE.com/jobs/99?utm_source=ddg&id=7',
+      title: 'Canonical',
+    });
+    expect(first.source_url).toBe('https://example.com/jobs/99?id=7');
+
+    const again = await insertJob({
+      userId: userA,
+      sourceUrl: 'https://example.com/jobs/99/?id=7#apply',
+      title: 'Duplicate submission',
+    });
+    expect(again.id).toBe(first.id);
+
+    const otherUser = await insertJob({
+      userId: userB,
+      sourceUrl: 'https://example.com/jobs/99?id=7',
+      title: 'Other user copy',
+    });
+    expect(otherUser.id).not.toBe(first.id);
+
+    const [a, b] = await Promise.all([
+      insertJob({
+        userId: userA,
+        sourceUrl: 'https://example.com/jobs/100?utm_medium=x',
+        title: 'Race',
+      }),
+      insertJob({ userId: userA, sourceUrl: 'http://example.com/jobs/100/', title: 'Race' }),
+    ]);
+    expect(a.id).toBe(b.id);
+
+    const rows = await sql<{ n: number }[]>`
+      select count(*)::int as n from public.jobs
+      where user_id = ${userA} and source_url = 'https://example.com/jobs/99?id=7'`;
+    expect(rows[0]?.n).toBe(1);
+  });
+
   it('upserts a profile and clears an emptied field', async () => {
     const saved = await upsertProfile(userA, {
       full_name: 'Ada',
