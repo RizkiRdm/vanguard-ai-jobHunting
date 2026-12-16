@@ -14,10 +14,7 @@ export interface BrowserSession {
  * and cookies are never persisted to disk. Playwright talks over its own pipe -
  * no remote debugging port or CDP endpoint is ever exposed.
  */
-export async function openSession(
-  _userId?: string,
-  opts?: { ignoreHTTPSErrors?: boolean },
-): Promise<BrowserSession> {
+export async function openSession(_userId?: string): Promise<BrowserSession> {
   const env = getEnv();
   const browser = await chromium.launch({
     headless: env.BROWSER_HEADLESS,
@@ -27,7 +24,8 @@ export async function openSession(
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     acceptDownloads: false,
-    ignoreHTTPSErrors: opts?.ignoreHTTPSErrors ?? false,
+    // TLS verification always on; certificate failures surface as navigation errors.
+    ignoreHTTPSErrors: false,
   });
   context.setDefaultTimeout(env.BROWSER_TIMEOUT_MS);
 

@@ -28,22 +28,32 @@ interface RawResult {
 }
 
 /**
- * Search engines used for discovery. Canonical duckduckgo.com/html/ is preferred
- * because html.duckduckgo.com intermittently triggers TLS common name errors.
- * Fallback to secondary endpoint if primary navigation fails.
+ * Search engines used for discovery. Canonical duckduckgo.com/html/ is preferred;
+ * fall back to the secondary endpoint if primary navigation fails. TLS certificate
+ * failures are not suppressed — they surface as navigation errors and trigger the
+ * fallback instead of disabling verification.
  */
 export const SEARCH_ENDPOINTS = [
   DEFAULT_SEARCH_ENDPOINT,
   'https://html.duckduckgo.com/html/',
 ] as const;
 
-export function unwrapRedirect(href: string, baseUrl: string = DEFAULT_SEARCH_ENDPOINT): string {
+/**
+ * Resolves a result href to its job destination, or null when the destination is
+ * malformed or not http(s). `searchParams.get` already percent-decodes the uddg
+ * target exactly once — decoding again would corrupt targets whose URLs contain
+ * literal %XX sequences, so the parsed value is used as-is.
+ */
+export function unwrapRedirect(
+  href: string,
+  baseUrl: string = DEFAULT_SEARCH_ENDPOINT,
+): string | null {
   try {
-    const url = new URL(href, baseUrl);
-    const target = url.searchParams.get('uddg');
-    return target ? decodeURIComponent(target) : href;
+    const target = new URL(href, baseUrl).searchParams.get('uddg');
+    const parsed = new URL(target ?? href);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
-    return href;
+    return null;
   }
 }
 
@@ -88,7 +98,10 @@ export async function searchJobs(
         break;
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
-        logger.warn('discovery_navigation_failed', { endpoint, error: lastError.message });
+        const event = /ERR_CERT/.test(lastError.message)
+          ? 'discovery_cert_error'
+          : 'discovery_navigation_failed';
+        logger.warn(event, { endpoint, error: lastError.message });
         break;
       }
     }
@@ -127,7 +140,7 @@ export async function searchJobs(
   for (const [index, entry] of raw.entries()) {
     if (!entry.title || !entry.href) continue;
     const url = unwrapRedirect(entry.href, activeEndpoint);
-    if (!url.startsWith('http')) continue;
+    if (!url) continue;
     jobs.push({
       title: entry.title,
       company: null,

@@ -25,14 +25,7 @@ describe('openSession', () => {
     newContext.mockClear();
   });
 
-  it('passes ignoreHTTPSErrors when requested', async () => {
-    const session = await openSession('user-1', { ignoreHTTPSErrors: true });
-    await session.close();
-
-    expect(newContext).toHaveBeenCalledWith(expect.objectContaining({ ignoreHTTPSErrors: true }));
-  });
-
-  it('defaults ignoreHTTPSErrors to false', async () => {
+  it('keeps TLS verification enabled', async () => {
     const session = await openSession('user-1');
     await session.close();
 

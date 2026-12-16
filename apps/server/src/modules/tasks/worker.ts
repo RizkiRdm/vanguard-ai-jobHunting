@@ -34,9 +34,10 @@ async function downloadResume(
 async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
   const { query, limit } = parseDiscoveryPayload(task.payload);
 
-  // Discovery only scrapes public search results; tolerate cert-name mismatches
-  // on the search hosts. Application tasks keep TLS verification.
-  const session = await openSession(task.user_id, { ignoreHTTPSErrors: true });
+  // Discovery scrapes public search results with TLS verification on, like
+  // application tasks; certificate failures surface as navigation errors and
+  // searchJobs falls back to the next endpoint.
+  const session = await openSession(task.user_id);
   try {
     const candidates = await searchJobs(session.page, query, limit);
     const inserted: Array<{ id: string }> = [];
