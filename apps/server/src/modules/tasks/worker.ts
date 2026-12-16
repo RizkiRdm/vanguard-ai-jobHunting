@@ -14,6 +14,23 @@ import * as repo from './repository.ts';
 
 const log = logger.child({ service: 'task_worker' });
 
+/** Thrown into a running workflow when this worker no longer owns the task lease. */
+export class LeaseLostError extends Error {
+  constructor(taskId: string) {
+    super(`Task ${taskId} lease lost`);
+    this.name = 'LeaseLostError';
+  }
+}
+
+/**
+ * Cooperative ownership check for workflow write points. Throws LeaseLostError
+ * when the lease is confirmed lost (heartbeat rejected: cancelled, reclaimed,
+ * or finished elsewhere) or unconfirmed (last heartbeat errored; writes pause
+ * until a heartbeat succeeds again). In-flight browser steps are not
+ * preemptible; checks run immediately before each persisted write.
+ */
+export type OwnershipChecker = () => void;
+
 async function retryOrFail(task: Task, workerId: string, error: string): Promise<void> {
   await queue.retryTask(task.id, workerId, error, task.attempts);
 }
@@ -32,7 +49,10 @@ async function downloadResume(
   };
 }
 
-async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
+async function runDiscovery(
+  task: Task,
+  assertOwnership: OwnershipChecker,
+): Promise<Record<string, unknown>> {
   const { query, limit } = parseDiscoveryPayload(task.payload);
 
   // Discovery scrapes public search results with TLS verification on, like
@@ -43,6 +63,7 @@ async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
     const candidates = await searchJobs(session.page, query, limit);
     const inserted: Array<{ id: string }> = [];
     for (const candidate of candidates) {
+      assertOwnership();
       const job = await insertJob({
         userId: task.user_id,
         taskId: task.id,
@@ -57,11 +78,21 @@ async function runDiscovery(task: Task): Promise<Record<string, unknown>> {
     log.info('discovery_finished', { taskId: task.id, found: inserted.length });
     return { found: inserted.length, job_ids: inserted.map((job) => job.id) };
   } finally {
-    await session.close();
+    // Cleanup failure must not mask the original outcome (including lease loss).
+    await session.close().catch((err: unknown) =>
+      log.warn('session_close_failed', {
+        taskId: task.id,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
   }
 }
 
-async function runApplicationTask(task: Task, workerId: string): Promise<void> {
+async function runApplicationTask(
+  task: Task,
+  workerId: string,
+  assertOwnership: OwnershipChecker,
+): Promise<void> {
   const payload = parseApplyPayload(task.payload);
   const url = payload.source_url;
 
@@ -110,7 +141,10 @@ async function runApplicationTask(task: Task, workerId: string): Promise<void> {
       submitSelector,
     });
 
+    // request_approval returns void, so ownership is asserted here; a race
+    // after the check no-ops inside the SQL worker+running filter.
     if (outcome.kind === 'awaiting_approval') {
+      assertOwnership();
       await queue.requestApproval(task.id, workerId, outcome.reason, {
         kind: 'approval',
         submit_selector: outcome.submitSelector,
@@ -121,25 +155,36 @@ async function runApplicationTask(task: Task, workerId: string): Promise<void> {
     }
 
     if (outcome.kind === 'awaiting_input') {
+      assertOwnership();
       await queue.requestApproval(task.id, workerId, outcome.reason, { kind: 'input' });
       log.info('task_awaiting_input', { taskId: task.id });
       return;
     }
 
     if (outcome.kind === 'submitted') {
-      await repo.finishTask({
+      assertOwnership();
+      const finished = await repo.finishTask({
         taskId: task.id,
         workerId,
         status: 'succeeded',
         result: { submitted_at: new Date().toISOString(), url },
       });
+      if (!finished) {
+        log.warn('application_finish_rejected', { taskId: task.id });
+        throw new LeaseLostError(task.id);
+      }
       log.info('application_submitted', { taskId: task.id });
       return;
     }
 
     throw new Error(outcome.reason);
   } finally {
-    await session.close();
+    await session.close().catch((err: unknown) =>
+      log.warn('session_close_failed', {
+        taskId: task.id,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
   }
 }
 
@@ -155,8 +200,8 @@ export interface TaskWorkerDeps {
     error?: string;
   }) => Promise<boolean>;
   reclaim: () => Promise<number>;
-  runDiscovery: (task: Task) => Promise<Record<string, unknown>>;
-  runApply: (task: Task, workerId: string) => Promise<void>;
+  runDiscovery: (task: Task, assertOwnership: OwnershipChecker) => Promise<Record<string, unknown>>;
+  runApply: (task: Task, workerId: string, assertOwnership: OwnershipChecker) => Promise<void>;
 }
 
 function envConfig(): TaskWorkerDeps['config'] {
@@ -246,34 +291,75 @@ export class TaskWorker {
 
   private async execute(task: Task): Promise<void> {
     const log2 = log.child({ taskId: task.id, userId: task.user_id, type: task.type });
+    let leaseLost = false;
+    let leaseUnconfirmed = false;
+    let heartbeatInFlight = false;
+    const assertOwnership: OwnershipChecker = () => {
+      if (leaseLost || leaseUnconfirmed) throw new LeaseLostError(task.id);
+    };
     const heartbeat = setInterval(
       () => {
+        if (heartbeatInFlight) return;
+        heartbeatInFlight = true;
         void this.deps
           .heartbeat(task.id, this.workerId, this.config.leaseSeconds)
-          .catch(() => undefined);
+          .then((ok) => {
+            if (!ok) {
+              leaseLost = true;
+              log2.warn('task_lease_lost', { reason: 'heartbeat_rejected' });
+              clearInterval(heartbeat);
+            } else {
+              leaseUnconfirmed = false;
+            }
+          })
+          .catch((err: unknown) => {
+            leaseUnconfirmed = true;
+            log2.error('task_heartbeat_failed', {
+              error: err instanceof Error ? err.message : String(err),
+            });
+          })
+          .finally(() => {
+            heartbeatInFlight = false;
+          });
       },
       Math.max(5000, Math.floor((this.config.leaseSeconds * 1000) / 3)),
     );
 
     try {
       if (task.type === 'discover') {
-        const result = await this.deps.runDiscovery(task);
-        await this.deps.finish({
+        const result = await this.deps.runDiscovery(task, assertOwnership);
+        assertOwnership();
+        const finished = await this.deps.finish({
           taskId: task.id,
           workerId: this.workerId,
           status: 'succeeded',
           result,
         });
+        if (!finished) {
+          log2.warn('task_finish_rejected');
+          return;
+        }
       } else if (task.type === 'apply') {
-        await this.deps.runApply(task, this.workerId);
+        await this.deps.runApply(task, this.workerId, assertOwnership);
+        assertOwnership();
       } else {
         throw new Error(`Unsupported task type: ${task.type}`);
       }
       log2.info('task_finished');
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log2.error('task_failed', { error: message });
-      await retryOrFail(task, this.workerId, message).catch(() => undefined);
+      if (error instanceof LeaseLostError) {
+        // Not the owner (or unconfirmed): finish/retry SQL filters would
+        // no-op, so skip explicitly instead of simulating a transition.
+        log2.warn('task_aborted_lease_lost', { confirmed: leaseLost });
+      } else {
+        const message = error instanceof Error ? error.message : String(error);
+        log2.error('task_failed', { error: message });
+        await retryOrFail(task, this.workerId, message).catch((err: unknown) =>
+          log2.error('task_retry_failed', {
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      }
     } finally {
       clearInterval(heartbeat);
     }
