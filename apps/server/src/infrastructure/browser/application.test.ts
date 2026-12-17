@@ -90,4 +90,33 @@ describe('runApplication approval gate', () => {
     expect(outcome).toEqual({ kind: 'awaiting_input', reason: 'visa status?' });
     expect(clicks).toEqual([]);
   });
+
+  it('blocks a click on the submit selector when approval is missing', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'click',
+      selector: '#submit',
+    }));
+
+    const outcome = await runApplication(makeCtx(page, { submitSelector: '#submit' }), decide);
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      reason: 'Submission blocked: human approval required for this action.',
+    });
+    expect(clicks).toEqual([]);
+  });
+
+  it('allows a click on a different selector without approval', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'click',
+      selector: '#other',
+    }));
+
+    const outcome = await runApplication(makeCtx(page), decide);
+
+    expect(outcome).not.toEqual(expect.objectContaining({ kind: 'submitted' }));
+    expect(clicks).toContain('#other');
+  });
 });

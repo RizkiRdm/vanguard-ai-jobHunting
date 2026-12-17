@@ -72,9 +72,14 @@ export async function runApplication(
     };
   }
 
-  if (ctx.approved && ctx.submitSelector) {
+  // --- approval gate: submission is only permitted when the task carries a
+  // persisted approval record (approved_at set by the user).  The agent must
+  // not be able to submit by any browser action without this gate.
+  const approvalGranted = ctx.approved && !!ctx.submitSelector;
+
+  if (approvalGranted) {
     try {
-      await ctx.page.click(ctx.submitSelector, { timeout: 15_000 });
+      await ctx.page.click(ctx.submitSelector ?? '', { timeout: 15_000 });
       return { kind: 'submitted' };
     } catch (error) {
       return {
@@ -124,9 +129,17 @@ export async function runApplication(
 
     try {
       switch (decision.action) {
-        case 'click':
-          await ctx.page.click(decision.selector ?? '', { timeout: 10_000 });
+        case 'click': {
+          const sel = decision.selector ?? '';
+          if (!approvalGranted && sel === ctx.submitSelector) {
+            return {
+              kind: 'failed',
+              reason: 'Submission blocked: human approval required for this action.',
+            };
+          }
+          await ctx.page.click(sel, { timeout: 10_000 });
           break;
+        }
         case 'fill':
           await ctx.page.fill(decision.selector ?? '', decision.value ?? '', { timeout: 10_000 });
           break;
