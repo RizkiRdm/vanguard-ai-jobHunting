@@ -14,6 +14,9 @@ function fakePage() {
     click: vi.fn(async (selector: string) => {
       clicks.push(selector);
     }),
+    fill: vi.fn(async () => undefined),
+    selectOption: vi.fn(async () => undefined),
+    setInputFiles: vi.fn(async () => undefined),
     screenshot: vi.fn(async () => Buffer.from('png')),
   };
   return { page: page as unknown as Page, clicks };
@@ -52,10 +55,15 @@ describe('runApplication approval gate', () => {
     expect(decide).toHaveBeenCalled();
   });
 
-  it('submits exactly once when approved and skips decide entirely', async () => {
+  it('refills form and submits when approved and form reaches ready_to_submit with matching selector', async () => {
     const { page, clicks } = fakePage();
+    let step = 0;
     const decide = vi.fn(async (): Promise<AiDecision> => {
-      throw new Error('decide must not run on an approved submission');
+      step += 1;
+      if (step === 1) {
+        return { action: 'fill', selector: '#name', value: 'Jane Doe' };
+      }
+      return { action: 'ready_to_submit', selector: '#submit', thought: 'form refilled' };
     });
 
     const outcome = await runApplication(
@@ -65,7 +73,45 @@ describe('runApplication approval gate', () => {
 
     expect(outcome).toEqual({ kind: 'submitted' });
     expect(clicks).toEqual(['#submit']);
-    expect(decide).not.toHaveBeenCalled();
+    expect(decide).toHaveBeenCalledTimes(2);
+  });
+
+  it('parks for re-approval if submit selector changed on approved resume', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'ready_to_submit',
+      selector: '#new-submit-btn',
+      thought: 'form refilled',
+    }));
+
+    const outcome = await runApplication(
+      makeCtx(page, { approved: true, submitSelector: '#old-submit-btn' }),
+      decide,
+    );
+
+    expect(outcome).toEqual({
+      kind: 'awaiting_approval',
+      submitSelector: '#new-submit-btn',
+      reason:
+        'Form structure or submit button changed since approval. Please review the updated form.',
+    });
+    expect(clicks).toEqual([]);
+  });
+
+  it('stops for user input without submitting if required fields are missing on approved resume', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'await_user',
+      reason: 'Please enter portfolio URL',
+    }));
+
+    const outcome = await runApplication(
+      makeCtx(page, { approved: true, submitSelector: '#submit' }),
+      decide,
+    );
+
+    expect(outcome).toEqual({ kind: 'awaiting_input', reason: 'Please enter portfolio URL' });
+    expect(clicks).toEqual([]);
   });
 
   it('runs the default agent loop in decision mode', async () => {

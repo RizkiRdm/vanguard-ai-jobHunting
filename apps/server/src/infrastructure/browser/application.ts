@@ -73,21 +73,9 @@ export async function runApplication(
   }
 
   // --- approval gate: submission is only permitted when the task carries a
-  // persisted approval record (approved_at set by the user).  The agent must
+  // persisted approval record (approved_at set by the user). The agent must
   // not be able to submit by any browser action without this gate.
   const approvalGranted = ctx.approved && !!ctx.submitSelector;
-
-  if (approvalGranted) {
-    try {
-      await ctx.page.click(ctx.submitSelector ?? '', { timeout: 15_000 });
-      return { kind: 'submitted' };
-    } catch (error) {
-      return {
-        kind: 'failed',
-        reason: `Approved submission failed: ${error instanceof Error ? error.message : 'unknown error'}`,
-      };
-    }
-  }
 
   for (let step = 0; step < maxSteps; step += 1) {
     const screenshot = await ctx.page.screenshot({ type: 'png' });
@@ -165,6 +153,18 @@ export async function runApplication(
               kind: 'failed',
               reason: 'AI reported the form was ready but gave no submit button.',
             };
+          }
+          if (approvalGranted) {
+            if (decision.selector !== ctx.submitSelector) {
+              return {
+                kind: 'awaiting_approval',
+                submitSelector: decision.selector,
+                reason:
+                  'Form structure or submit button changed since approval. Please review the updated form.',
+              };
+            }
+            await ctx.page.click(decision.selector, { timeout: 15_000 });
+            return { kind: 'submitted' };
           }
           return {
             kind: 'awaiting_approval',
