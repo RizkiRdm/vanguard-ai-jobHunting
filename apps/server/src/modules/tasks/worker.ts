@@ -141,6 +141,7 @@ async function runApplicationTask(
       resume,
       approved,
       submitSelector,
+      assertOwnership,
     });
 
     // request_approval returns void, so ownership is asserted here; a race

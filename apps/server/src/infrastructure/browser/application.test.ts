@@ -18,6 +18,8 @@ function fakePage() {
     selectOption: vi.fn(async () => undefined),
     setInputFiles: vi.fn(async () => undefined),
     screenshot: vi.fn(async () => Buffer.from('png')),
+    // '#real-submit' stands in for a DOM submit control under another selector.
+    evaluate: vi.fn(async (_fn: unknown, selector?: string) => selector === '#real-submit'),
   };
   return { page: page as unknown as Page, clicks };
 }
@@ -150,6 +152,78 @@ describe('runApplication approval gate', () => {
       kind: 'failed',
       reason: 'Submission blocked: human approval required for this action.',
     });
+    expect(clicks).toEqual([]);
+  });
+
+  it('blocks a submit-like click under a different selector without approval', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'click',
+      selector: '#real-submit',
+    }));
+
+    const outcome = await runApplication(makeCtx(page), decide);
+
+    expect(outcome).toEqual({
+      kind: 'awaiting_approval',
+      submitSelector: '#real-submit',
+      reason: expect.stringContaining('approval'),
+    });
+    expect(clicks).toEqual([]);
+  });
+
+  it('parks a submit-like click under a new selector even when approved for another', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'click',
+      selector: '#real-submit',
+    }));
+
+    const outcome = await runApplication(
+      makeCtx(page, { approved: true, submitSelector: '#captured' }),
+      decide,
+    );
+
+    expect(outcome).toEqual({
+      kind: 'awaiting_approval',
+      submitSelector: '#real-submit',
+      reason: expect.stringContaining('changed'),
+    });
+    expect(clicks).toEqual([]);
+  });
+
+  it('submits on the approved captured selector click', async () => {
+    const { page, clicks } = fakePage();
+    const decide = vi.fn(async (): Promise<AiDecision> => ({
+      action: 'click',
+      selector: '#submit',
+    }));
+
+    const outcome = await runApplication(
+      makeCtx(page, { approved: true, submitSelector: '#submit' }),
+      decide,
+    );
+
+    expect(outcome).toEqual({ kind: 'submitted' });
+    expect(clicks).toEqual(['#submit']);
+  });
+
+  it('propagates lease loss before the next browser action', async () => {
+    const { page, clicks } = fakePage();
+    let checks = 0;
+    const assertOwnership = () => {
+      checks += 1;
+      if (checks > 1) throw new Error('lease lost');
+    };
+    const decisions: AiDecision[] = [
+      { action: 'fill', selector: '#name', value: 'Ada' },
+      { action: 'click', selector: '#other' },
+    ];
+    const decide = vi.fn(async (): Promise<AiDecision> => decisions.shift() ?? decisions[0]!);
+
+    await expect(runApplication(makeCtx(page, { assertOwnership }), decide)).rejects.toThrow(
+      'lease lost',
+    );
     expect(clicks).toEqual([]);
   });
 

@@ -19,6 +19,8 @@ export interface ApplicationContext {
   approved: boolean;
   /** Selector captured when approval was requested. */
   submitSelector?: string | null;
+  /** Throws when the worker lost the lease or the task was cancelled. */
+  assertOwnership?: () => void;
   maxSteps?: number;
 }
 
@@ -30,6 +32,27 @@ interface HistoryEntry {
 }
 
 const MAX_STEPS = 12;
+
+/** True when the selector resolves to a submit-like control in the live DOM. */
+async function isSubmitTarget(page: Page, selector: string): Promise<boolean> {
+  if (!selector || typeof page.evaluate !== 'function') return false;
+  try {
+    return await page.evaluate((sel: string) => {
+      const el = document.querySelector(sel);
+      if (!el) return false;
+      const type = (el.getAttribute('type') ?? '').toLowerCase();
+      if (type === 'submit') return true;
+      if (el.tagName === 'BUTTON' && type !== 'button' && type !== 'reset') {
+        return !!el.closest('form');
+      }
+      return /^(submit|send application|submit application|apply)$/i.test(
+        (el.textContent ?? '').trim(),
+      );
+    }, selector);
+  } catch {
+    return false;
+  }
+}
 
 export interface DecideInput {
   prompt: string;
@@ -115,14 +138,32 @@ export async function runApplication(
       thought: decision.thought,
     });
 
+    // Lease/cancel check before any side effect; its error propagates so the
+    // worker skips finish/retry for a task it no longer owns.
+    ctx.assertOwnership?.();
+
     try {
       switch (decision.action) {
         case 'click': {
           const sel = decision.selector ?? '';
-          if (!approvalGranted && sel === ctx.submitSelector) {
+          const isCaptured = !!ctx.submitSelector && sel === ctx.submitSelector;
+          if (isCaptured && !approvalGranted) {
             return {
               kind: 'failed',
               reason: 'Submission blocked: human approval required for this action.',
+            };
+          }
+          if (isCaptured || (await isSubmitTarget(ctx.page, sel))) {
+            if (approvalGranted && isCaptured) {
+              await ctx.page.click(sel, { timeout: 10_000 });
+              return { kind: 'submitted' };
+            }
+            return {
+              kind: 'awaiting_approval',
+              submitSelector: sel,
+              reason: approvalGranted
+                ? 'Submit button changed since approval. Please review the updated form.'
+                : 'The application form is ready to submit and needs your approval.',
             };
           }
           await ctx.page.click(sel, { timeout: 10_000 });
