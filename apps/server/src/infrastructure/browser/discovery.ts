@@ -133,7 +133,21 @@ export async function searchJobs(
     }
   }
 
-  if (raw.length === 0) return [];
+  if (raw.length === 0) {
+    // Zero extracted rows is ambiguous: a genuine no-results page must say so.
+    // Anything else (captcha/consent/markup drift) is a failed search, not success.
+    let text = '';
+    if (typeof page.evaluate === 'function') {
+      try {
+        text = await page.evaluate(() => document.body?.innerText ?? '');
+      } catch {
+        text = '';
+      }
+    }
+    const blocked = /captcha|blocked|access denied|are you (a )?human|unusual traffic/i.test(text);
+    if (!blocked && /no results/i.test(text)) return [];
+    throw new Error('Discovery blocked or page structure changed: no results found in page');
+  }
 
   const snippets = await page.$$eval('.result__snippet', (elements) =>
     elements.map((el) => (el.textContent ?? '').trim()),

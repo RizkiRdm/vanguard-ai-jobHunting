@@ -204,13 +204,24 @@ describe('discovery', () => {
       expect(jobs[0]?.title).toBe('Fallback Selector Job');
     });
 
-    it('returns an empty array when no result selector matches', async () => {
+    it('returns an empty array only when the page shows a no-results state', async () => {
       const mockPage = {
         goto: vi.fn(async () => null),
         $$eval: vi.fn(async () => []),
+        evaluate: vi.fn(async () => 'No results.'),
       } as unknown as Page;
 
       await expect(searchJobs(mockPage, 'nothing', 10)).resolves.toEqual([]);
+    });
+
+    it('throws instead of reporting zero when the page is blocked or changed', async () => {
+      const mockPage = {
+        goto: vi.fn(async () => null),
+        $$eval: vi.fn(async () => []),
+        evaluate: vi.fn(async () => 'Please solve the captcha to continue'),
+      } as unknown as Page;
+
+      await expect(searchJobs(mockPage, 'nothing', 10)).rejects.toThrow(/blocked|structure/);
     });
   });
 });
