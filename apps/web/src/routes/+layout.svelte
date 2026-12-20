@@ -12,7 +12,6 @@
 </script>
 
 <svelte:head>
-  <title>Vanguard — Autonomous AI Job Hunting Assistant</title>
   <meta
     name="description"
     content="Autonomous AI job hunting assistant. Discovers real job listings, prepares application materials, and fills forms with human-in-the-loop approval."

@@ -60,7 +60,7 @@ async function runDiscovery(
   // Discovery scrapes public search results with TLS verification on, like
   // application tasks; certificate failures surface as navigation errors and
   // searchJobs falls back to the next endpoint.
-  const session = await openSession(task.user_id);
+  const session = await openSession();
   try {
     const candidates = await searchJobs(session.page, query, limit);
     assertOwnership();
@@ -129,7 +129,7 @@ async function runApplicationTask(
 
   const resume = profile?.resume_path ? await downloadResume(profile.resume_path) : null;
 
-  const session = await openSession(task.user_id);
+  const session = await openSession();
   try {
     const outcome = await runApplication({
       page: session.page,

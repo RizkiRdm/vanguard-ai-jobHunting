@@ -149,7 +149,7 @@ suite('task queue and repositories against Postgres', () => {
     const [a, b] = await Promise.all([
       insertJob({
         userId: userA,
-        sourceUrl: 'https://example.com/jobs/100?utm_medium=x',
+        sourceUrl: 'http://example.com/jobs/100?utm_medium=x',
         title: 'Race',
       }),
       insertJob({ userId: userA, sourceUrl: 'http://example.com/jobs/100/', title: 'Race' }),

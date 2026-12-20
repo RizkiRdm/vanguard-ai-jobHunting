@@ -49,13 +49,13 @@
       {autocomplete}
       {placeholder}
       bind:value
-      class="input input-bordered w-full pr-11 bg-[var(--charcoal)] text-[var(--snow)] border-[var(--hairline)] focus:border-[var(--arc-blue)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
+      class="input input-bordered w-full pr-14 bg-[var(--charcoal)] text-[var(--snow)] border-[var(--hairline)] focus:border-[var(--arc-blue)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
       aria-invalid={errorMessage ? 'true' : undefined}
       aria-describedby={errorMessage ? `${id}-error` : undefined}
     />
     <button
       type="button"
-      class="absolute right-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-circle btn-sm text-[var(--fog)] hover:text-[var(--snow)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
+      class="absolute right-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-circle h-11 w-11 shrink-0 text-[var(--fog)] hover:text-[var(--snow)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
       onclick={toggleVisibility}
       aria-label={showPassword ? 'Hide password' : 'Show password'}
       aria-pressed={showPassword}

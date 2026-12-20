@@ -28,14 +28,14 @@ describe('openSession', () => {
   });
 
   it('keeps TLS verification enabled', async () => {
-    const session = await openSession('user-1');
+    const session = await openSession();
     await session.close();
 
     expect(newContext).toHaveBeenCalledWith(expect.objectContaining({ ignoreHTTPSErrors: false }));
   });
 
   it('installs the SSRF destination guard on the page', async () => {
-    await openSession('user-1');
+    await openSession();
 
     expect(page.route).toHaveBeenCalledWith('**/*', expect.any(Function));
   });

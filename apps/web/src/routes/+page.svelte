@@ -4,6 +4,12 @@
     name="description"
     content="Vanguard discovers real job vacancies, drafts applications with your resume, and fills forms under your explicit approval."
   />
+  <meta property="og:title" content="Vanguard — Autonomous AI Job Hunting Assistant" />
+  <meta property="og:type" content="website" />
+  <meta
+    property="og:description"
+    content="Vanguard discovers real job vacancies, drafts applications with your resume, and fills forms under your explicit approval."
+  />
 </svelte:head>
 
 <div class="landing-page flex flex-col gap-24 py-8 sm:py-16">
