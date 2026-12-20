@@ -15,6 +15,14 @@ export function createApp(): Hono<AppEnv> {
 
   app.onError(onError);
 
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('x-content-type-options', 'nosniff');
+    c.header('x-frame-options', 'DENY');
+    c.header('referrer-policy', 'no-referrer');
+    c.header('content-security-policy-report-only', "default-src 'none'; frame-ancestors 'none'");
+  });
+
   // Narrow CORS: only the configured web origin, with credentials.
   app.use(
     '*',

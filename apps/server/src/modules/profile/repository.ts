@@ -78,19 +78,20 @@ export async function upsertProfile(userId: string, update: ProfileUpdate): Prom
 
 export async function mergeProfile(userId: string, partial: ProfileUpdate): Promise<Profile> {
   const existing = await getProfile(userId);
+  // A defined, non-empty extracted value wins; absent/empty keeps the stored
+  // value. Clearing a field is an explicit edit through upsertProfile.
+  const pick = (value: string | undefined, current: string | null | undefined) =>
+    value !== undefined && value !== '' ? value : (current ?? undefined);
   const merged: ProfileUpdate = {
-    full_name: existing?.full_name || partial.full_name,
-    email: existing?.email || partial.email,
-    phone: existing?.phone || partial.phone,
-    summary: existing?.summary || partial.summary,
-    target_role: existing?.target_role || partial.target_role,
-    expected_salary: existing?.expected_salary ?? partial.expected_salary,
-    skills:
-      existing?.skills && existing.skills.length > 0
-        ? Array.from(new Set([...existing.skills, ...(partial.skills ?? [])]))
-        : (partial.skills ?? []),
-    experience_years: existing?.experience_years ?? partial.experience_years,
-    location: existing?.location || partial.location,
+    full_name: pick(partial.full_name, existing?.full_name),
+    email: pick(partial.email, existing?.email),
+    phone: pick(partial.phone, existing?.phone),
+    summary: pick(partial.summary, existing?.summary),
+    target_role: pick(partial.target_role, existing?.target_role),
+    expected_salary: pick(partial.expected_salary, existing?.expected_salary),
+    skills: Array.from(new Set([...(existing?.skills ?? []), ...(partial.skills ?? [])])),
+    experience_years: partial.experience_years ?? existing?.experience_years ?? undefined,
+    location: pick(partial.location, existing?.location),
   };
   return upsertProfile(userId, merged);
 }

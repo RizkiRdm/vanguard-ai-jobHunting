@@ -9,9 +9,8 @@
   const task = $derived(data.task);
   const approval = $derived(task.approval);
   const wantsInput = $derived(approval?.details?.kind === 'input');
-  const live = $derived(
-    task.status === 'queued' || task.status === 'running' || task.status === 'waiting_for_user',
-  );
+  // waiting_for_user needs the user, not polling; it changes only on their action.
+  const live = $derived(task.status === 'queued' || task.status === 'running');
   const resultSummary = $derived(describeTaskResult(task.result, task.status));
 
   let isSubmitting = $state(false);

@@ -232,7 +232,7 @@ function main() {
   }
 
   if (!merged.TEST_DATABASE_URL) {
-    report('warn', 'TEST_DATABASE_URL unset - the 4 database integration tests will skip');
+    report('warn', 'TEST_DATABASE_URL unset - database integration tests will skip');
   }
 
   const pwDir = [

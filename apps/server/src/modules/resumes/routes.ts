@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { RESUME_MAX_BYTES, ok } from '@vanguard/contracts';
 import { AppError } from '../../lib/errors.ts';
 import { requireAuth } from '../../middleware/auth.ts';
+import { rateLimit } from '../../middleware/rateLimit.ts';
 import type { AppEnv } from '../../types.ts';
 import * as service from './service.ts';
 
@@ -19,17 +20,22 @@ resumesRouter.post(
   }),
 );
 
-resumesRouter.post('/', async (c) => {
-  const user = c.get('user');
-  const form = await c.req.formData().catch(() => null);
-  if (!form) throw AppError.badRequest('Expected multipart/form-data body');
+// Each upload triggers AI extraction, so cap it per user.
+resumesRouter.post(
+  '/',
+  rateLimit({ limit: 10, windowSeconds: 3600, scope: 'resume-upload' }),
+  async (c) => {
+    const user = c.get('user');
+    const form = await c.req.formData().catch(() => null);
+    if (!form) throw AppError.badRequest('Expected multipart/form-data body');
 
-  const file = form.get('file');
-  if (!(file instanceof File)) throw AppError.badRequest('Missing "file" field');
+    const file = form.get('file');
+    if (!(file instanceof File)) throw AppError.badRequest('Missing "file" field');
 
-  const data = await service.uploadResume(user, file);
-  return c.json(ok(data), 201);
-});
+    const data = await service.uploadResume(user, file);
+    return c.json(ok(data), 201);
+  },
+);
 
 resumesRouter.get('/', async (c) => {
   const user = c.get('user');

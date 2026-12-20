@@ -37,19 +37,22 @@ const TRACKING_PARAMS = new Set([
 
 /**
  * Canonical identity for a job URL under the (user_id, source_url) unique
- * index: https scheme, lowercase host, no fragment, no default port, no
- * trailing path slash, known tracking params removed. Path case, query
- * values and parameter order are preserved, so different jobs never merge
- * merely for looking similar. Throws on malformed input (fail loud).
- * Migration 20260101000007 mirrors these rules in SQL for existing rows.
+ * index: scheme preserved (http and https listings stay distinct), lowercase
+ * host, no fragment, no default port, no trailing path slash, known tracking
+ * params removed, remaining params sorted by name. Path case and query values
+ * are preserved, so different jobs never merge merely for looking similar.
+ * Throws on malformed input (fail loud).
+ * shortcut: rows stored before this change keep https-forced URLs, so an http
+ * twin of an old https row can duplicate; upgrade with a dedup migration if
+ * duplicates are observed.
  */
 export function canonicalizeJobUrl(raw: string): string {
   const url = new URL(raw);
-  url.protocol = 'https:';
   url.hash = '';
   for (const key of new Set(url.searchParams.keys())) {
     if (TRACKING_PARAMS.has(key.toLowerCase())) url.searchParams.delete(key);
   }
+  url.searchParams.sort();
   if (url.pathname.length > 1) {
     url.pathname = url.pathname.replace(/\/+$/, '');
   }

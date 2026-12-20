@@ -2,16 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { canonicalizeJobUrl } from './repository.ts';
 
 describe('canonicalizeJobUrl', () => {
-  it('forces https and lowercases scheme and host', () => {
-    expect(canonicalizeJobUrl('http://EXAMPLE.com/jobs/1')).toBe('https://example.com/jobs/1');
+  it('preserves scheme and lowercases host', () => {
+    expect(canonicalizeJobUrl('http://EXAMPLE.com/jobs/1')).toBe('http://example.com/jobs/1');
     expect(canonicalizeJobUrl('HTTPS://Example.COM/jobs/1')).toBe('https://example.com/jobs/1');
+    expect(canonicalizeJobUrl('http://example.com/jobs/1')).not.toBe(
+      canonicalizeJobUrl('https://example.com/jobs/1'),
+    );
   });
 
   it('drops default ports and fragments', () => {
     expect(canonicalizeJobUrl('https://example.com:443/jobs/1#apply')).toBe(
       'https://example.com/jobs/1',
     );
-    expect(canonicalizeJobUrl('http://example.com:80/jobs/1')).toBe('https://example.com/jobs/1');
+    expect(canonicalizeJobUrl('http://example.com:80/jobs/1')).toBe('http://example.com/jobs/1');
   });
 
   it('keeps non-default ports', () => {
@@ -42,9 +45,15 @@ describe('canonicalizeJobUrl', () => {
     expect(canonicalizeJobUrl('https://example.com/')).toBe('https://example.com/');
   });
 
-  it('preserves path case, query values, and parameter order', () => {
+  it('preserves path case and query values, and sorts parameters by name', () => {
     expect(canonicalizeJobUrl('https://example.com/Jobs/AbC?B=2&a=1')).toBe(
       'https://example.com/Jobs/AbC?B=2&a=1',
+    );
+    expect(canonicalizeJobUrl('https://example.com/jobs/1?b=2&a=1')).toBe(
+      'https://example.com/jobs/1?a=1&b=2',
+    );
+    expect(canonicalizeJobUrl('https://example.com/jobs/1?b=2&a=1')).toBe(
+      canonicalizeJobUrl('https://example.com/jobs/1?a=1&b=2'),
     );
   });
 

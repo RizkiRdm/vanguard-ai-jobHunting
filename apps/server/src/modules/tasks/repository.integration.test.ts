@@ -15,7 +15,7 @@ import {
 } from '../tasks/repository.ts';
 import { requestApproval, retryTask } from '../../infrastructure/queue.ts';
 import { insertJob, insertJobs, listJobsByTask } from '../jobs/repository.ts';
-import { ensureUserRow, getProfile, upsertProfile } from '../profile/repository.ts';
+import { ensureUserRow, getProfile, mergeProfile, upsertProfile } from '../profile/repository.ts';
 import { runMigrations } from '../../scripts/migrate.ts';
 
 /**
@@ -123,11 +123,11 @@ suite('task queue and repositories against Postgres', () => {
       title: 'Canonical',
     });
     expect(first.inserted).toBe(true);
-    expect(first.job.source_url).toBe('https://example.com/jobs/99?id=7');
+    expect(first.job.source_url).toBe('http://example.com/jobs/99?id=7');
 
     const again = await insertJob({
       userId: userA,
-      sourceUrl: 'https://example.com/jobs/99/?id=7#apply',
+      sourceUrl: 'http://example.com/jobs/99/?id=7#apply',
       title: 'Duplicate submission',
     });
     expect(again.inserted).toBe(false);
@@ -141,7 +141,7 @@ suite('task queue and repositories against Postgres', () => {
     expect(otherUser.job.id).not.toBe(first.job.id);
 
     const batch = await insertJobs([
-      { userId: userA, sourceUrl: 'https://example.com/jobs/99?id=7', title: 'Dup in batch' },
+      { userId: userA, sourceUrl: 'http://example.com/jobs/99?id=7', title: 'Dup in batch' },
       { userId: userA, sourceUrl: 'https://example.com/jobs/101', title: 'New in batch' },
     ]);
     expect(batch.map((row) => row.title)).toEqual(['New in batch']);
@@ -158,7 +158,7 @@ suite('task queue and repositories against Postgres', () => {
 
     const rows = await sql<{ n: number }[]>`
       select count(*)::int as n from public.jobs
-      where user_id = ${userA} and source_url = 'https://example.com/jobs/99?id=7'`;
+      where user_id = ${userA} and source_url = 'http://example.com/jobs/99?id=7'`;
     expect(rows[0]?.n).toBe(1);
   });
 
@@ -173,6 +173,11 @@ suite('task queue and repositories against Postgres', () => {
     const cleared = await upsertProfile(userA, { full_name: 'Ada', skills: [] });
     expect(cleared.summary).toBeNull();
     expect((await getProfile(userA))?.full_name).toBe('Ada');
+
+    const merged = await mergeProfile(userA, { full_name: '', summary: 'New', skills: ['go'] });
+    expect(merged.full_name).toBe('Ada');
+    expect(merged.summary).toBe('New');
+    expect(merged.skills).toEqual(['go']);
   });
 
   it('counts only failed executions toward max_attempts, not claims or resumes', async () => {

@@ -47,5 +47,13 @@ export const handle: Handle = async ({ event, resolve }) => {
     redirect(303, '/dashboard');
   }
 
-  return resolve(event);
+  const response = await resolve(event);
+  response.headers.set('x-content-type-options', 'nosniff');
+  response.headers.set('x-frame-options', 'DENY');
+  response.headers.set('referrer-policy', 'no-referrer');
+  response.headers.set(
+    'content-security-policy-report-only',
+    "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+  );
+  return response;
 };

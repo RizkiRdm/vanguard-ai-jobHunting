@@ -60,3 +60,11 @@ jobs:
           PGPASSWORD: postgres
       - name: Check
         run: bun run check
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '0'
+      - name: E2E
+        run: bun run test:e2e
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '0'
