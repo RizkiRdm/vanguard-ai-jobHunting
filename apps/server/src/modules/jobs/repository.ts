@@ -56,7 +56,7 @@ export function canonicalizeJobUrl(raw: string): string {
   return url.href;
 }
 
-export async function insertJob(input: {
+export interface InsertJobInput {
   userId: string;
   taskId?: string | null;
   sourceUrl: string;
@@ -64,35 +64,51 @@ export async function insertJob(input: {
   company?: string | null;
   location?: string | null;
   description?: string | null;
-}): Promise<Job> {
-  const canonicalUrl = canonicalizeJobUrl(input.sourceUrl);
-  const db = getDrizzle();
-  const rows = await db
+}
+
+/** Inserts all rows in one statement; returns only newly inserted jobs. */
+export async function insertJobs(inputs: InsertJobInput[]): Promise<Job[]> {
+  if (inputs.length === 0) return [];
+  const rows = await getDrizzle()
     .insert(jobs)
-    .values({
-      user_id: input.userId,
-      task_id: input.taskId ?? null,
-      source_url: canonicalUrl,
-      title: input.title,
-      company: input.company ?? null,
-      location: input.location ?? null,
-      description: input.description ?? null,
-    })
+    .values(
+      inputs.map((input) => ({
+        user_id: input.userId,
+        task_id: input.taskId ?? null,
+        source_url: canonicalizeJobUrl(input.sourceUrl),
+        title: input.title,
+        company: input.company ?? null,
+        location: input.location ?? null,
+        description: input.description ?? null,
+      })),
+    )
     .onConflictDoNothing({ target: [jobs.user_id, jobs.source_url] })
     .returning();
-  const row = rows[0];
-  if (row) return mapJob(row);
+  return rows.map(mapJob);
+}
+
+/**
+ * Single insert reporting whether the row is new: discovery counts and lists
+ * only rows inserted by the current task, never pre-existing duplicates.
+ */
+export async function insertJob(input: InsertJobInput): Promise<{ job: Job; inserted: boolean }> {
+  const inserted = await insertJobs([input]);
+  const row = inserted[0];
+  if (row) return { job: row, inserted: true };
 
   // Same canonical URL already stored for this user (task retry or a
   // concurrent discovery write): return the existing row, never a duplicate.
+  const db = getDrizzle();
   const existing = await db
     .select()
     .from(jobs)
-    .where(and(eq(jobs.user_id, input.userId), eq(jobs.source_url, canonicalUrl)))
+    .where(
+      and(eq(jobs.user_id, input.userId), eq(jobs.source_url, canonicalizeJobUrl(input.sourceUrl))),
+    )
     .limit(1);
   const found = existing[0];
   if (!found) throw new Error('Failed to insert job');
-  return mapJob(found);
+  return { job: mapJob(found), inserted: false };
 }
 
 export async function listJobs(userId: string, limit = 100): Promise<Job[]> {
@@ -110,6 +126,7 @@ export async function listJobsByTask(userId: string, taskId: string): Promise<Jo
     .select()
     .from(jobs)
     .where(and(eq(jobs.user_id, userId), eq(jobs.task_id, taskId)))
-    .orderBy(desc(jobs.created_at));
+    .orderBy(desc(jobs.created_at))
+    .limit(100);
   return rows.map(mapJob);
 }

@@ -8,7 +8,7 @@ import { openSession } from '../../infrastructure/browser/session.ts';
 import { searchJobs } from '../../infrastructure/browser/discovery.ts';
 import { runApplication } from '../../infrastructure/browser/application.ts';
 import { isAllowedDestination } from '../../infrastructure/browser/url-policy.ts';
-import { insertJob } from '../jobs/repository.ts';
+import { insertJobs } from '../jobs/repository.ts';
 import { getProfile } from '../profile/repository.ts';
 import * as repo from './repository.ts';
 
@@ -63,10 +63,9 @@ async function runDiscovery(
   const session = await openSession(task.user_id);
   try {
     const candidates = await searchJobs(session.page, query, limit);
-    const inserted: Array<{ id: string }> = [];
-    for (const candidate of candidates) {
-      assertOwnership();
-      const job = await insertJob({
+    assertOwnership();
+    const inserted = await insertJobs(
+      candidates.map((candidate) => ({
         userId: task.user_id,
         taskId: task.id,
         sourceUrl: candidate.url,
@@ -74,9 +73,8 @@ async function runDiscovery(
         company: candidate.company,
         location: candidate.location,
         description: candidate.snippet,
-      });
-      inserted.push(job);
-    }
+      })),
+    );
     log.info('discovery_finished', { taskId: task.id, found: inserted.length });
     return { found: inserted.length, job_ids: inserted.map((job) => job.id) };
   } finally {

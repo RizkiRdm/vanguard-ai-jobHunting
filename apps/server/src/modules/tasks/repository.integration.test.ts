@@ -14,7 +14,7 @@ import {
   resumeTask,
 } from '../tasks/repository.ts';
 import { requestApproval, retryTask } from '../../infrastructure/queue.ts';
-import { insertJob, listJobsByTask } from '../jobs/repository.ts';
+import { insertJob, insertJobs, listJobsByTask } from '../jobs/repository.ts';
 import { ensureUserRow, getProfile, upsertProfile } from '../profile/repository.ts';
 import { runMigrations } from '../../scripts/migrate.ts';
 
@@ -103,7 +103,7 @@ suite('task queue and repositories against Postgres', () => {
 
   it('keeps jobs scoped to their owner', async () => {
     const task = await insertTask({ userId: userA, type: 'discover', payload: {} });
-    const job = await insertJob({
+    const { job } = await insertJob({
       userId: userA,
       taskId: task.id,
       sourceUrl: 'https://example.com/jobs/1',
@@ -122,21 +122,29 @@ suite('task queue and repositories against Postgres', () => {
       sourceUrl: 'http://EXAMPLE.com/jobs/99?utm_source=ddg&id=7',
       title: 'Canonical',
     });
-    expect(first.source_url).toBe('https://example.com/jobs/99?id=7');
+    expect(first.inserted).toBe(true);
+    expect(first.job.source_url).toBe('https://example.com/jobs/99?id=7');
 
     const again = await insertJob({
       userId: userA,
       sourceUrl: 'https://example.com/jobs/99/?id=7#apply',
       title: 'Duplicate submission',
     });
-    expect(again.id).toBe(first.id);
+    expect(again.inserted).toBe(false);
+    expect(again.job.id).toBe(first.job.id);
 
     const otherUser = await insertJob({
       userId: userB,
       sourceUrl: 'https://example.com/jobs/99?id=7',
       title: 'Other user copy',
     });
-    expect(otherUser.id).not.toBe(first.id);
+    expect(otherUser.job.id).not.toBe(first.job.id);
+
+    const batch = await insertJobs([
+      { userId: userA, sourceUrl: 'https://example.com/jobs/99?id=7', title: 'Dup in batch' },
+      { userId: userA, sourceUrl: 'https://example.com/jobs/101', title: 'New in batch' },
+    ]);
+    expect(batch.map((row) => row.title)).toEqual(['New in batch']);
 
     const [a, b] = await Promise.all([
       insertJob({
@@ -146,7 +154,7 @@ suite('task queue and repositories against Postgres', () => {
       }),
       insertJob({ userId: userA, sourceUrl: 'http://example.com/jobs/100/', title: 'Race' }),
     ]);
-    expect(a.id).toBe(b.id);
+    expect(a.job.id).toBe(b.job.id);
 
     const rows = await sql<{ n: number }[]>`
       select count(*)::int as n from public.jobs

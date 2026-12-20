@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   openSession: vi.fn(),
   searchJobs: vi.fn(),
-  insertJob: vi.fn(),
+  insertJobs: vi.fn(),
   runApplication: vi.fn(),
   finishTask: vi.fn(),
   retryTask: vi.fn(),
@@ -53,7 +53,7 @@ vi.mock('../../infrastructure/browser/url-policy.ts', async (importOriginal) => 
 });
 
 vi.mock('../jobs/repository.ts', () => ({
-  insertJob: mocks.insertJob,
+  insertJobs: mocks.insertJobs,
 }));
 
 vi.mock('../profile/repository.ts', () => ({
@@ -120,8 +120,10 @@ beforeEach(() => {
     { url: 'https://example.com/2', title: 'T2', company: 'C2', location: 'L2', snippet: 'S2' },
     { url: 'https://example.com/3', title: 'T3', company: 'C3', location: 'L3', snippet: 'S3' },
   ]);
-  mocks.insertJob.mockReset();
-  mocks.insertJob.mockImplementation(async () => ({ id: 'job-x' }));
+  mocks.insertJobs.mockReset();
+  mocks.insertJobs.mockImplementation(async (inputs: Array<unknown>) =>
+    inputs.map((_, i) => ({ id: `job-${i + 1}` })),
+  );
   mocks.runApplication.mockReset();
   mocks.runApplication.mockResolvedValue({ kind: 'submitted' });
   mocks.finishTask.mockReset();
@@ -179,11 +181,9 @@ describe('TaskWorker loop with injected deps', () => {
   it('stops discovery writes after lease loss and cleanup failure does not mask it', async () => {
     vi.useFakeTimers();
     const gate = deferred();
-    let inserted = 0;
-    mocks.insertJob.mockImplementation(async () => {
-      inserted += 1;
-      if (inserted === 1) await gate.promise;
-      return { id: `job-${inserted}` };
+    mocks.insertJobs.mockImplementation(async () => {
+      await gate.promise;
+      return [{ id: 'job-1' }];
     });
     mocks.close.mockRejectedValue(new Error('close boom'));
     const finish = vi.fn(async () => true);
@@ -194,7 +194,7 @@ describe('TaskWorker loop with injected deps', () => {
       finish,
       reclaim: async () => 0,
       // runDiscovery stays the real implementation over the mocked session,
-      // searchJobs and insertJob above.
+      // searchJobs and insertJobs above.
     });
 
     const runP = worker.run();
@@ -204,7 +204,7 @@ describe('TaskWorker loop with injected deps', () => {
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(mocks.insertJob).toHaveBeenCalledTimes(1);
+    expect(mocks.insertJobs).toHaveBeenCalledTimes(1);
     expect(mocks.close).toHaveBeenCalledTimes(1);
     expect(finish).not.toHaveBeenCalled();
     expect(logEvents('warn')).toContain('task_lease_lost');
