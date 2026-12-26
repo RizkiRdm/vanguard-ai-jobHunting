@@ -1,11 +1,4 @@
-import {
-  RESUME_BUCKET,
-  RESUME_MAX_BYTES,
-  RESUME_MIME,
-  type ProfileUpdate,
-} from '@vanguard/contracts';
-import { generateJson } from '../../infrastructure/ai/generate.ts';
-import { RESUME_PARSE_SYSTEM_PROMPT } from '../../infrastructure/ai/prompts.ts';
+import { RESUME_BUCKET, RESUME_MAX_BYTES, RESUME_MIME } from '@vanguard/contracts';
 import { AppError } from '../../lib/errors.ts';
 import { logger } from '../../lib/logger.ts';
 import { getAdminClient } from '../../lib/supabase.ts';
@@ -17,7 +10,6 @@ const PDF_MAGIC = '%PDF-';
 export interface ResumeUploadResult {
   path: string;
   filename: string;
-  extractedProfile?: ProfileUpdate;
 }
 
 export interface ResumeSignedUrlResult {
@@ -66,31 +58,9 @@ export async function uploadResume(
     await admin.storage.from(RESUME_BUCKET).remove([previous.resume_path]);
   }
 
-  let extractedProfile: ProfileUpdate | undefined;
-  try {
-    const base64 = Buffer.from(bytes).toString('base64');
-    const extracted = await generateJson({
-      role: 'extraction',
-      prompt: 'Extract candidate profile details from this resume document.',
-      system: RESUME_PARSE_SYSTEM_PROMPT,
-      userId: user.id,
-      pdfBase64: base64,
-    });
-    if (extracted && Object.values(extracted).some((v) => v !== undefined && v !== null)) {
-      await profileRepo.mergeProfile(user.id, extracted);
-      extractedProfile = extracted;
-    }
-  } catch (err) {
-    logger.warn('resume_extraction_skipped_or_failed', {
-      userId: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-
   return {
     path: objectPath,
     filename: file.name,
-    extractedProfile,
   };
 }
 

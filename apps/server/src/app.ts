@@ -6,7 +6,6 @@ import { healthRouter } from './modules/health/routes.ts';
 import { jobsRouter } from './modules/jobs/routes.ts';
 import { profileRouter } from './modules/profile/routes.ts';
 import { resumesRouter } from './modules/resumes/routes.ts';
-import { tasksRouter } from './modules/tasks/routes.ts';
 import type { AppEnv } from './types.ts';
 
 export function createApp(): Hono<AppEnv> {
@@ -28,7 +27,7 @@ export function createApp(): Hono<AppEnv> {
     '*',
     cors({
       origin: [env.WEB_ORIGIN],
-      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Authorization', 'Content-Type'],
       credentials: true,
       maxAge: 600,
@@ -39,7 +38,6 @@ export function createApp(): Hono<AppEnv> {
   app.route('/jobs', jobsRouter);
   app.route('/profile', profileRouter);
   app.route('/resumes', resumesRouter);
-  app.route('/tasks', tasksRouter);
 
   app.notFound(notFound);
 

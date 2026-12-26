@@ -1,4 +1,3 @@
-import type { Approval, TaskStatus, TaskType } from '@vanguard/contracts';
 import {
   bigint,
   date,
@@ -14,7 +13,7 @@ import {
 
 /**
  * Typed mirror of `supabase/migrations/*.sql`. The SQL files stay authoritative:
- * RLS policies, triggers and the queue functions cannot be expressed here.
+ * RLS policies and triggers cannot be expressed here.
  * Column names and property names are identical, so rows map without translation.
  */
 
@@ -57,12 +56,12 @@ export const tasks = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     user_id: uuid('user_id').notNull(),
     parent_id: uuid('parent_id'),
-    type: text('type').$type<TaskType>().notNull(),
-    status: text('status').$type<TaskStatus>().notNull().default('queued'),
+    type: text('type').notNull(),
+    status: text('status').notNull().default('queued'),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
     result: jsonb('result').$type<Record<string, unknown>>(),
     error: text('error'),
-    approval: jsonb('approval').$type<Approval>(),
+    approval: jsonb('approval').$type<Record<string, unknown>>(),
     attempts: integer('attempts').notNull().default(0),
     max_attempts: integer('max_attempts').notNull().default(3),
     worker_id: text('worker_id'),

@@ -5,7 +5,7 @@
 
   const profile = $derived(data.profile);
 
-  type UploadPhase = 'idle' | 'uploading' | 'parsing' | 'success' | 'error';
+  type UploadPhase = 'idle' | 'uploading' | 'success' | 'error';
   let uploadPhase = $state<UploadPhase>('idle');
   let selectedFileName = $state<string>('');
 
@@ -15,13 +15,6 @@
     } else if (form?.error && uploadPhase !== 'idle') {
       uploadPhase = 'error';
     }
-  });
-
-  const extractedKeys = $derived(() => {
-    if (!form?.extractedProfile) return [];
-    return Object.entries(form.extractedProfile)
-      .filter(([_, v]) => v !== undefined && v !== null && (Array.isArray(v) ? v.length > 0 : true))
-      .map(([k]) => k.replace(/_/g, ' '));
   });
 </script>
 
@@ -103,15 +96,8 @@
             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
           />
         </svg>
-        <span class="font-medium">Resume uploaded and analyzed!</span>
+        <span class="font-medium">Resume uploaded!</span>
       </div>
-      {#if extractedKeys().length > 0}
-        <p class="text-xs text-emerald-300/90 pl-7">
-          AI extracted and populated:
-          <span class="capitalize font-semibold">{extractedKeys().join(', ')}</span>. Please review
-          the details below.
-        </p>
-      {/if}
     </div>
   {:else if form?.deleted}
     <div

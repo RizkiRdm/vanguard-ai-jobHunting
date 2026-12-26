@@ -7,23 +7,15 @@
   "scripts": {
     "dev": "tsx watch src/api.ts",
     "start": "tsx src/api.ts",
-    "worker": "tsx src/worker.ts",
-    "worker:start": "tsx src/worker.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.88",
-    "@ai-sdk/google": "latest",
-    "@ai-sdk/openai": "4.0.102",
     "@hono/node-server": "latest",
     "@supabase/server": "^1.9.2",
     "@supabase/supabase-js": "latest",
     "@vanguard/contracts": "*",
-    "ai": "latest",
     "drizzle-orm": "^0.45.4",
     "hono": "latest",
-    "p-retry": "^9.0.0",
-    "playwright": "1.65.2",
     "postgres": "latest",
     "zod": "latest"
   },

@@ -19,7 +19,6 @@ env:
   SUPABASE_PUBLISHABLE_KEY: test-publishable-key
   SUPABASE_SECRET_KEY: test-secret-key
   SUPABASE_JWKS_URL: https://example.supabase.co/auth/v1/.well-known/jwks.json
-  GEMINI_API_KEY: test-gemini-key
   API_BASE_URL: http://127.0.0.1:8000
   TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1

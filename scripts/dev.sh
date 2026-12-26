@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run API, worker and web together. Ctrl-C stops all three.
+# Run API and web together. Ctrl-C stops both.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -26,7 +26,6 @@ run() {
 }
 
 run bun run dev:server
-run bun run worker
 run bun run dev:web
 
 wait -n

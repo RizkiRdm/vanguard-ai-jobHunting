@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Request, Route } from 'playwright';
 import {
-  createDestinationGuard,
   isAllowedDestination,
   isProhibitedIp,
   passesLiteralPolicy,
@@ -133,68 +131,5 @@ describe('isAllowedDestination', () => {
     await expect(isAllowedDestination('http://8.8.8.8/jobs', resolve)).resolves.toBe(true);
     await expect(isAllowedDestination('http://localhost:8080/', resolve)).resolves.toBe(false);
     expect(resolve).not.toHaveBeenCalled();
-  });
-});
-
-describe('createDestinationGuard', () => {
-  const fakeRequest = (url: string, navigation: boolean) =>
-    ({
-      url: () => url,
-      isNavigationRequest: () => navigation,
-    }) as unknown as Request;
-
-  function fakeRoute() {
-    return {
-      continue: vi.fn(async () => undefined),
-      abort: vi.fn(async (_code?: string) => undefined),
-    };
-  }
-
-  it('continues a public navigation and aborts a redirect hop to a prohibited address', async () => {
-    const guard = createDestinationGuard(resolvesTo(['93.184.216.34']));
-    const route = fakeRoute();
-
-    await guard(route as unknown as Route, fakeRequest('https://jobs.example.com/1', true));
-    expect(route.continue).toHaveBeenCalledOnce();
-    expect(route.abort).not.toHaveBeenCalled();
-
-    await guard(
-      route as unknown as Route,
-      fakeRequest('http://169.254.169.254/latest/meta-data/', true),
-    );
-    expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
-  });
-
-  it('aborts a navigation whose hostname resolves to a prohibited address', async () => {
-    const guard = createDestinationGuard(resolvesTo(['192.168.1.1']));
-    const route = fakeRoute();
-
-    await guard(route as unknown as Route, fakeRequest('https://jobs.example.com/', true));
-
-    expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
-    expect(route.continue).not.toHaveBeenCalled();
-  });
-
-  it('aborts prohibited literal subresources but leaves non-http subresources alone', async () => {
-    const guard = createDestinationGuard(failingResolve);
-    const route = fakeRoute();
-
-    await guard(route as unknown as Route, fakeRequest('http://127.0.0.1/tracker.png', false));
-    expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
-
-    await guard(
-      route as unknown as Route,
-      fakeRequest('data:image/png;base64,iVBORw0KGgo=', false),
-    );
-    expect(route.continue).toHaveBeenCalledOnce();
-  });
-
-  it('aborts non-http navigations', async () => {
-    const guard = createDestinationGuard(resolvesTo(['8.8.8.8']));
-    const route = fakeRoute();
-
-    await guard(route as unknown as Route, fakeRequest('file:///etc/passwd', true));
-
-    expect(route.abort).toHaveBeenCalledWith('blockedbyclient');
   });
 });

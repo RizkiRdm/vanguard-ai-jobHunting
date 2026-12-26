@@ -1,17 +1,17 @@
 import { createMiddleware } from 'hono/factory';
 import { getEnv } from '../config/env.ts';
-import { consumeRateLimit } from '../infrastructure/queue.ts';
+import { consumeRateLimit } from '../lib/rate-limit.ts';
 import { AppError } from '../lib/errors.ts';
 import type { AppEnv } from '../types.ts';
 
 /**
  * Database-backed rate limiter. Stored in Postgres so the limit survives restarts
- * and is shared by every API and worker process. SQL lives in infrastructure/queue.ts.
+ * and is shared by every API process. SQL lives in lib/rate-limit.ts.
  */
 
 /**
  * Limits a route per authenticated user (falls back to client IP for anonymous
- * callers). Attach to expensive endpoints such as job discovery and applications.
+ * callers). Attach to expensive endpoints such as resume uploads and URL imports.
  */
 export const rateLimit = (options?: { limit?: number; windowSeconds?: number; scope?: string }) =>
   createMiddleware<AppEnv>(async (c, next) => {

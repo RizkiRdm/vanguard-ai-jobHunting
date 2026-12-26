@@ -78,7 +78,7 @@ export const actions: Actions = {
       body,
     });
     if (!result.ok) return toAction(result);
-    return { uploaded: true, extractedProfile: result.data.extractedProfile };
+    return { uploaded: true };
   },
 
   deleteResume: async ({ locals }) => {

@@ -1,5 +1,4 @@
-# The database, auth and storage are hosted by Supabase, so only the two Node
-# processes run here. Provide the same .env to both.
+# The database, auth and storage are hosted by Supabase; the API runs here.
 services:
   api:
     build: .
@@ -7,14 +6,3 @@ services:
     ports:
       - '8000:8000'
     command: ['node_modules/.bin/tsx', 'apps/server/src/api.ts']
-
-  worker:
-    build: .
-    env_file: .env
-    # Browser contexts keep per-user state here; mount a volume in production.
-    volumes:
-      - browser-state:/app/.browser-state
-    command: ['node_modules/.bin/tsx', 'apps/server/src/worker.ts']
-
-volumes:
-  browser-state:

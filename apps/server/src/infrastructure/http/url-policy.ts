@@ -1,18 +1,12 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import type { Request, Route } from 'playwright';
 
 /**
- * Central SSRF destination policy for every browser navigation.
+ * Central SSRF destination policy for outbound HTTP URL imports.
  *
  * A destination is allowed only when it is http(s), its host is not a
  * localhost alias, and every resolved IP is public. Anything that cannot be
  * parsed or resolved is blocked (fail closed).
- *
- * Residual limitation: DNS is checked when the policy runs, but the browser
- * resolves again when connecting, so a rebinding attacker with a near-zero
- * TTL can still race the check. Closing that hole needs browser-level DNS
- * pinning, which the current architecture does not support.
  */
 export type ResolveHost = (hostname: string) => Promise<string[]>;
 
@@ -160,43 +154,4 @@ export async function isAllowedDestination(
     return false;
   }
   return addresses.length > 0 && addresses.every((address) => !isProhibitedIp(address));
-}
-
-function isHttpUrl(raw: string): boolean {
-  try {
-    const protocol = new URL(raw).protocol;
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Playwright route guard installed for all requests. Navigation requests get
- * the full DNS policy (this also covers redirect hops and clicks, since each
- * request is intercepted anew); other http(s) requests get the literal
- * policy; non-http subresources (data:, blob:) are not network destinations
- * and pass through untouched.
- */
-export function createDestinationGuard(resolveHost: ResolveHost = defaultResolveHost) {
-  return async (route: Route, request: Request): Promise<void> => {
-    try {
-      const url = request.url();
-      let allowed: boolean;
-      if (request.isNavigationRequest()) {
-        allowed = await isAllowedDestination(url, resolveHost);
-      } else if (!isHttpUrl(url)) {
-        allowed = true;
-      } else {
-        allowed = passesLiteralPolicy(url);
-      }
-      if (allowed) {
-        await route.continue();
-      } else {
-        await route.abort('blockedbyclient');
-      }
-    } catch {
-      await route.abort('blockedbyclient').catch(() => undefined);
-    }
-  };
 }
