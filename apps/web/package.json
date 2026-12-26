@@ -21,7 +21,6 @@
     "@sveltejs/kit": "latest",
     "@sveltejs/vite-plugin-svelte": "latest",
     "@tailwindcss/vite": "^4.3.5",
-    "daisyui": "^5.8.1",
     "svelte": "latest",
     "svelte-check": "latest",
     "tailwindcss": "^4.3.5",

@@ -6,7 +6,7 @@ test('unauthenticated dashboard visit redirects to login', async ({ page }) => {
   await expect(page.getByLabel(/email/i)).toBeVisible();
 });
 
-test('unauthenticated task detail visit redirects to login', async ({ page }) => {
-  await page.goto('/tasks/00000000-0000-0000-0000-000000000000');
+test('unauthenticated job detail visit redirects to login', async ({ page }) => {
+  await page.goto('/jobs/00000000-0000-0000-0000-000000000000');
   await expect(page).toHaveURL(/\/login\?redirectTo=/);
 });

@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@plugin "daisyui";
 
 /* Vanguard design tokens. Rules: docs/DESIGN.md. Visual reference: vanguard-ui-system.html. */
 :root {
@@ -622,6 +621,144 @@ input[type='file']::file-selector-button {
 
 .status.cancelled::before {
   background: var(--steel);
+}
+
+.status.saved {
+  color: var(--chalk);
+}
+
+.status.saved::before {
+  background: var(--fog);
+}
+
+.status.applied {
+  color: var(--arc-blue);
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+.status.applied::before {
+  background: var(--arc-blue);
+}
+
+.status.interview {
+  color: var(--amber);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.status.interview::before {
+  background: var(--amber);
+}
+
+.status.offer {
+  color: var(--mint);
+  border-color: rgba(74, 222, 128, 0.33);
+}
+
+.status.offer::before {
+  background: var(--mint);
+}
+
+.status.rejected {
+  color: var(--coral);
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+.status.rejected::before {
+  background: var(--coral);
+}
+
+.status.withdrawn {
+  color: var(--ash);
+}
+
+.status.withdrawn::before {
+  background: var(--steel);
+}
+
+/* Workspace helpers */
+
+.grid-2 {
+  display: grid;
+  gap: 14px;
+}
+
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.data-label {
+  display: block;
+  font-size: 10px;
+  color: var(--steel);
+  margin-bottom: 3px;
+}
+
+.data-value {
+  font-size: 13px;
+  color: var(--snow);
+  overflow-wrap: anywhere;
+}
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 0.5px solid var(--hairline-strong);
+  background: var(--charcoal);
+  color: var(--chalk);
+  font-size: 11px;
+}
+
+.pill-tag.matched {
+  color: var(--mint);
+  border-color: rgba(74, 222, 128, 0.28);
+  background: rgba(74, 222, 128, 0.05);
+}
+
+.pill-tag.missing {
+  color: var(--fog);
+  border-color: var(--hairline);
+}
+
+.divider-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  color: var(--steel);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.divider-label::before,
+.divider-label::after {
+  content: '';
+  flex: 1;
+  height: 0.5px;
+  background: var(--hairline);
+}
+
+@media (min-width: 620px) {
+  .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-layout {
+    grid-template-columns: 1.55fr 1fr;
+  }
 }
 
 /* Task detail */

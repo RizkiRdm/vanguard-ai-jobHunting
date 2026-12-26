@@ -128,29 +128,25 @@
   <title>Sign in — Vanguard</title>
   <meta
     name="description"
-    content="Sign in or register for your Vanguard job hunting assistant account."
+    content="Sign in or register for your Vanguard job search workspace account."
   />
 </svelte:head>
 
-<div class="auth-wrap flex min-h-[calc(100vh-80px)] items-center justify-center p-4">
-  <div
-    class="auth-card card w-full max-w-md bg-[var(--graphite)] shadow-xl border border-[var(--hairline)] rounded-2xl p-6 sm:p-8"
-  >
-    <h1 class="text-2xl sm:text-3xl font-normal text-[var(--snow)] mb-2">
-      {mode === 'signin' ? 'Sign in' : 'Create account'}
-    </h1>
-    <p class="lead text-sm text-[var(--fog)] mb-6">
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>{mode === 'signin' ? 'Sign in' : 'Create account'}</h1>
+    <p class="lead">
       Vanguard uses Supabase Auth. Credentials are never stored by this app.
     </p>
 
-    <!-- Social Auth -->
     <button
       type="button"
-      class="btn w-full bg-[var(--charcoal)] hover:bg-[var(--smoke)] text-[var(--snow)] border-[var(--hairline)] flex items-center justify-center gap-3 h-11"
+      class="btn btn-secondary"
+      style="width: 100%;"
       onclick={signInWithGoogle}
       disabled={googlePending || pending}
     >
-      <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
         <path
           fill="#4285F4"
           d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
@@ -171,17 +167,11 @@
       <span>{googlePending ? 'Connecting…' : 'Continue with Google'}</span>
     </button>
 
-    <div class="divider text-xs text-[var(--steel)] my-6">OR</div>
+    <div class="divider-label">or</div>
 
-    <!-- Mode Switcher -->
-    <div
-      class="auth-switch grid grid-cols-2 p-1 bg-[var(--charcoal)] rounded-xl border border-[var(--hairline)] mb-6"
-    >
+    <div class="auth-switch">
       <button
         type="button"
-        class="py-2 text-sm font-medium rounded-lg transition-colors {mode === 'signin'
-          ? 'bg-[var(--graphite)] text-[var(--snow)] shadow-sm'
-          : 'text-[var(--fog)] hover:text-[var(--snow)]'}"
         aria-pressed={mode === 'signin'}
         onclick={() => {
           mode = 'signin';
@@ -194,9 +184,6 @@
       </button>
       <button
         type="button"
-        class="py-2 text-sm font-medium rounded-lg transition-colors {mode === 'signup'
-          ? 'bg-[var(--graphite)] text-[var(--snow)] shadow-sm'
-          : 'text-[var(--fog)] hover:text-[var(--snow)]'}"
         aria-pressed={mode === 'signup'}
         onclick={() => {
           mode = 'signup';
@@ -209,12 +196,16 @@
       </button>
     </div>
 
-    <!-- Email & Password Form -->
-    <form onsubmit={submit} novalidate class="space-y-4">
-      <div class="form-control w-full">
-        <label class="label py-1" for="email">
-          <span class="label-text text-sm font-medium text-[var(--snow)]">Email</span>
-        </label>
+    <form onsubmit={submit} novalidate>
+      {#if errorMessage}
+        <p class="form-status error" role="alert">{errorMessage}</p>
+      {/if}
+      {#if infoMessage}
+        <p class="form-status info" role="status">{infoMessage}</p>
+      {/if}
+
+      <div class="field">
+        <label for="email">Email</label>
         <input
           id="email"
           type="email"
@@ -225,29 +216,30 @@
           placeholder="name@example.com"
           aria-invalid={emailError ? 'true' : undefined}
           aria-describedby={emailError ? 'email-error' : undefined}
-          class="input input-bordered w-full bg-[var(--charcoal)] text-[var(--snow)] border-[var(--hairline)] focus:border-[var(--arc-blue)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-blue)]"
         />
         {#if emailError}
-          <p id="email-error" class="text-xs text-[var(--coral)] mt-1" role="alert">
+          <p id="email-error" class="form-status error" role="alert" style="margin-top: 6px; margin-bottom: 0;">
             {emailError}
           </p>
         {/if}
       </div>
 
-      <PasswordInput
-        id="password"
-        label="Password"
-        required={true}
-        minlength={8}
-        autocomplete={mode === 'signin' ? 'current-password' : 'new-password'}
-        bind:value={password}
-      />
+      <div class="field">
+        <PasswordInput
+          id="password"
+          label="Password"
+          required={true}
+          minlength={8}
+          autocomplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          bind:value={password}
+        />
+      </div>
 
       {#if mode === 'signin'}
-        <div class="flex justify-end">
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">
           <button
             type="button"
-            class="link link-hover text-xs text-[var(--arc-blue)]"
+            class="btn btn-quiet btn-small"
             onclick={resetPassword}
             disabled={pending || googlePending || resetPending}
           >
@@ -256,36 +248,18 @@
         </div>
       {/if}
 
-      {#if errorMessage}
-        <div
-          class="alert alert-error text-sm py-2 px-3 rounded-lg border border-[var(--coral)] bg-red-950/40 text-red-200"
-          role="alert"
-        >
-          <span>{errorMessage}</span>
-        </div>
-      {/if}
-      {#if infoMessage}
-        <div
-          class="alert alert-info text-sm py-2 px-3 rounded-lg border border-[var(--arc-blue)] bg-blue-950/40 text-blue-200"
-          role="status"
-        >
-          <span>{infoMessage}</span>
-        </div>
-      {/if}
-
-      <div class="pt-2">
-        <button
-          class="btn btn-primary w-full bg-[var(--bone)] text-[var(--ink)] hover:bg-white border-none font-medium h-11"
-          type="submit"
-          disabled={pending || googlePending}
-        >
-          {pending ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
-        </button>
-      </div>
+      <button
+        class="btn btn-primary"
+        style="width: 100%;"
+        type="submit"
+        disabled={pending || googlePending}
+      >
+        {pending ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+      </button>
     </form>
 
-    <p class="auth-footnote text-xs text-[var(--steel)] mt-6 text-center leading-relaxed">
-      By signing in you agree to use Vanguard only on sites you are authorized to access.
+    <p class="auth-footnote">
+      Your job pipeline and profile stay private to your authenticated account.
     </p>
   </div>
 </div>
