@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { HttpUrl, ProfileUpdate, ResumeUploadResponse } from './index.ts';
+import {
+  HttpUrl,
+  JobCreate,
+  JobImportRequest,
+  JobStatus,
+  JobUpdate,
+  ProfileUpdate,
+  ResumeUploadResponse,
+} from './index.ts';
 
 describe('HttpUrl', () => {
   it('accepts http and https URLs', () => {
@@ -11,6 +19,34 @@ describe('HttpUrl', () => {
   it('rejects non-http URLs', () => {
     expect(() => HttpUrl.parse('ftp://example.com/file')).toThrow(ZodError);
     expect(() => HttpUrl.parse('not-a-url')).toThrow(ZodError);
+  });
+});
+
+describe('Job contracts', () => {
+  it('validates JobCreate defaults and required fields', () => {
+    const parsed = JobCreate.parse({
+      source_url: 'https://example.com/jobs/1',
+      title: 'Backend Engineer',
+    });
+    expect(parsed.status).toBe('saved');
+    expect(parsed.work_mode).toBe('unknown');
+    expect(parsed.source_type).toBe('manual');
+  });
+
+  it('validates JobStatus and JobUpdate', () => {
+    expect(JobStatus.parse('interview')).toBe('interview');
+    expect(() => JobStatus.parse('waiting_for_user')).toThrow(ZodError);
+    expect(JobUpdate.parse({ status: 'applied', notes: 'Submitted manually' })).toEqual({
+      status: 'applied',
+      notes: 'Submitted manually',
+    });
+  });
+
+  it('validates JobImportRequest URL', () => {
+    expect(JobImportRequest.parse({ url: 'https://example.com/jobs/1' })).toEqual({
+      url: 'https://example.com/jobs/1',
+    });
+    expect(() => JobImportRequest.parse({ url: 'file:///etc/passwd' })).toThrow(ZodError);
   });
 });
 

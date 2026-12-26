@@ -5,6 +5,22 @@ export const HttpUrl = z
   .url()
   .refine((value) => /^https?:\/\//i.test(value), 'URL must use http or https');
 
+export const JobStatus = z.enum([
+  'saved',
+  'applied',
+  'interview',
+  'offer',
+  'rejected',
+  'withdrawn',
+]);
+export type JobStatus = z.infer<typeof JobStatus>;
+
+export const WorkMode = z.enum(['remote', 'hybrid', 'onsite', 'unknown']);
+export type WorkMode = z.infer<typeof WorkMode>;
+
+export const JobSourceType = z.enum(['manual', 'url_import']);
+export type JobSourceType = z.infer<typeof JobSourceType>;
+
 export const Profile = z.object({
   id: z.string().uuid(),
   user_id: z.string().uuid(),
@@ -46,9 +62,77 @@ export const Job = z.object({
   company: z.string().nullable(),
   location: z.string().nullable(),
   description: z.string().nullable(),
+  status: JobStatus,
+  work_mode: WorkMode,
+  salary_text: z.string().nullable(),
+  source_type: JobSourceType,
+  raw_metadata: z.record(z.string(), z.unknown()).nullable(),
+  notes: z.string().nullable(),
+  applied_at: z.string().nullable(),
   created_at: z.string(),
+  updated_at: z.string(),
 });
 export type Job = z.infer<typeof Job>;
+
+export const JobCreate = z.object({
+  source_url: HttpUrl,
+  title: z.string().trim().min(1).max(200),
+  company: z.string().trim().max(200).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  work_mode: WorkMode.default('unknown'),
+  salary_text: z.string().trim().max(120).nullable().optional(),
+  description: z.string().max(20000).nullable().optional(),
+  notes: z.string().max(5000).nullable().optional(),
+  status: JobStatus.default('saved'),
+  source_type: JobSourceType.default('manual'),
+  raw_metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+export type JobCreate = z.infer<typeof JobCreate>;
+
+export const JobUpdate = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  company: z.string().trim().max(200).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  work_mode: WorkMode.optional(),
+  salary_text: z.string().trim().max(120).nullable().optional(),
+  description: z.string().max(20000).nullable().optional(),
+  notes: z.string().max(5000).nullable().optional(),
+  status: JobStatus.optional(),
+});
+export type JobUpdate = z.infer<typeof JobUpdate>;
+
+export const JobImportRequest = z.object({
+  url: HttpUrl,
+});
+export type JobImportRequest = z.infer<typeof JobImportRequest>;
+
+export const JobImportPreview = z.object({
+  source_url: HttpUrl,
+  title: z.string().nullable(),
+  company: z.string().nullable(),
+  location: z.string().nullable(),
+  work_mode: WorkMode,
+  salary_text: z.string().nullable(),
+  description: z.string().nullable(),
+  raw_metadata: z.record(z.string(), z.unknown()).nullable(),
+  extractor: z.enum(['jsonld', 'meta', 'fallback']),
+});
+export type JobImportPreview = z.infer<typeof JobImportPreview>;
+
+export const JobMatchResult = z.object({
+  matched_skills: z.array(z.string()),
+  missing_skills: z.array(z.string()),
+  role_match: z.enum(['matched', 'unmatched', 'unknown']),
+  location_match: z.enum(['matched', 'remote', 'unmatched', 'unknown']),
+  evidence: z.array(z.string()),
+});
+export type JobMatchResult = z.infer<typeof JobMatchResult>;
+
+export const JobDetailResponse = z.object({
+  job: Job,
+  match: JobMatchResult.nullable(),
+});
+export type JobDetailResponse = z.infer<typeof JobDetailResponse>;
 
 /** Resume uploads: private Supabase Storage bucket, PDF only, 10 MB cap. */
 export const RESUME_MAX_BYTES = 10 * 1024 * 1024;
