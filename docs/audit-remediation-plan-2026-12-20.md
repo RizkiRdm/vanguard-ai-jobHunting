@@ -3,7 +3,7 @@ title: 'Vanguard audit remediation — agent and subagent execution plan'
 type: plan
 date: 2026-12-20
 timestamp: 2026-12-20T15:08:39Z
-status: approved — implementation pending explicit user go-ahead
+status: superseded 2026-12-28 by the workspace pivot (see ARCHITECTURE.md)
 ---
 
 # Vanguard audit remediation — agent and subagent execution plan

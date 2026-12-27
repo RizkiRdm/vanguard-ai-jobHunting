@@ -1,5 +1,9 @@
 # Agent-Browser Evaluation (Issue #87, Phase 1)
 
+> **Superseded (2026-12-28):** research for the removed browser agent. The
+> workspace pivot dropped browser automation from the product. Playwright
+> remains only for `e2e/` tests. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Date: 2026-11-14
 Scope: **Research + proof of concept only.** No production browser code changed. Phase 2 not started.
 

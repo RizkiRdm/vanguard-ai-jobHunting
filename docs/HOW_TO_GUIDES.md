@@ -1,200 +1,112 @@
-# How-To Guides: Common Tasks and Recipes in Vanguard
+# How-to guides
 
-This document contains problem-oriented recipes for solving specific operational, architectural, and development tasks in Vanguard. Each guide addresses a single objective and provides practical steps to accomplish it.
+Recipes for specific tasks. For first principles, read
+[ARCHITECTURE.md](ARCHITECTURE.md). For exact shapes, read
+[REFERENCE.md](REFERENCE.md).
 
----
+## 1. Configure Google sign-in
 
-## Table of Contents
+1. In Supabase Dashboard → Authentication → Providers, enable Google and add
+   your Google client ID and secret.
+2. Add the callback to the provider redirect list:
+   `http://localhost:5173/auth/callback` locally, your real origin when
+   deployed.
+3. Sign in from `/login` with Google. The callback exchanges the code for a
+   session cookie and returns you to `/dashboard`.
 
-1. [How to Configure Google OAuth](#1-how-to-configure-google-oauth)
-2. [How to Review and Approve Human-in-the-Loop Tasks](#2-how-to-review-and-approve-human-in-the-loop-tasks)
-3. [How to Calibrate LLM Token Budgets and Rate Limits](#3-how-to-calibrate-llm-token-budgets-and-rate-limits)
-4. [How to Debug Browser Workflows in Headed Mode](#4-how-to-debug-browser-workflows-in-headed-mode)
-5. [How to Add and Deploy Database Migrations](#5-how-to-add-and-deploy-database-migrations)
-6. [How to Run Integration Tests Against a Local Database](#6-how-to-run-integration-tests-against-a-local-database)
+Tokens never go in URLs. The session cookie stays `HttpOnly`.
 
----
+## 2. Import a job that fails URL import
 
-## 1. How to Configure Google OAuth
+Import fails for common reasons: the page blocks automated fetchers, the
+posting renders with JavaScript only, DNS resolves to a blocked address, or
+the page exceeds the size or time cap.
 
-### Goal
+Fix by hand:
 
-Enable users to sign in to Vanguard using their Google credentials via Supabase Auth.
+1. Open the posting in your browser.
+2. In **Add Job Manually**, enter title, company, location, work mode, and
+   salary text exactly as the posting states them.
+3. Paste the description. Keep the canonical posting URL in `source_url` so
+   duplicate detection works later.
+4. Save, then read the match evidence on the job page.
 
-### Steps
+Never invent a salary or requirement the posting omits. Leave the field
+empty.
 
-1. **Obtain Google Cloud OAuth Credentials**:
-   - Go to the [Google Cloud Console](https://console.cloud.google.com/).
-   - Navigate to **APIs & Services** > **Credentials**.
-   - Create an **OAuth 2.0 Client ID** (Web application).
-   - In **Authorized redirect URIs**, add:
-     ```
-     https://<your-supabase-project-ref>.supabase.co/auth/v1/callback
-     ```
-   - Copy the **Client ID** and **Client Secret**.
+## 3. Read a match result
 
-2. **Configure Supabase Auth Provider**:
-   - In your [Supabase Dashboard](https://supabase.com/dashboard), navigate to **Authentication** > **Providers** > **Google**.
-   - Enable the Google provider.
-   - Paste the Google Client ID and Client Secret, then click **Save**.
+Open the job. Check each line against the posting text:
 
-3. **Verify Vanguard Client Configuration**:
-   - Ensure `apps/web/src/routes/auth/callback/+server.ts` is in place.
-   - When a user clicks **Continue with Google** on `/login`, Vanguard requests OAuth with `redirectTo: window.location.origin + '/auth/callback'`.
-   - The callback exchanges the auth code for a verified Supabase session and sets secure `HttpOnly` cookies.
+- `matched_skills` — your profile skills found in the title or description,
+  using whole-term matching.
+- `missing_skills` — your profile skills not found there.
+- `role_match` — target-role keywords compared with the job title.
+- `location_match` — `remote` when the job is remote, otherwise token
+  overlap between profile location and job location.
+- `evidence` — the counts and tokens behind the four results above.
 
----
+`unknown` means a profile field was empty. Complete your profile and reopen
+the job. Match results recompute from current profile data on each view.
 
-## 2. How to Review and Approve Human-in-the-Loop Tasks
+## 4. Move a job through the pipeline
 
-### Goal
+On the dashboard or job page, set the status to the step you actually
+reached:
 
-Inspect applications paused at the `waiting_for_user` safety gate, answer agent queries, and grant final approval for form submission.
+```text
+saved → applied → interview → offer
+                  ↘ rejected / withdrawn
+```
 
-### Steps
+Add a note at each move. `applied_at` records when you mark a job applied.
+Filters on the dashboard narrow the list by status, work mode, and text
+search.
 
-1. **Locate Tasks Awaiting Action**:
-   - Visit the **Dashboard** (`/dashboard`).
-   - If tasks are awaiting your decision, an **Action Required: Pending Applications** amber banner appears with action buttons for each waiting task.
+## 5. Upload or replace a resume
 
-2. **Inspect Form Details**:
-   - Click **Review & Approve →** on the dashboard card to open the task details (`/tasks/:taskId`).
-   - Scroll to the **Review & Decision Required** card.
-   - Inspect the captured submission payload and selector details in the collapsable **Submission payload & selector details** accordion.
+1. Open **Profile**.
+2. Upload a PDF. The server checks the 10 MB cap, the PDF MIME type, and the
+   `%PDF-` signature, then stores the file under a server-generated name in
+   the private `resumes` bucket.
+3. View the resume through the signed link (60 seconds). Downloading or
+   sharing links after expiry fails by design.
+4. Delete from the profile page to remove the stored file and clear the
+   profile reference.
 
-3. **Respond to Agent Inquiries**:
-   - If the task is awaiting user input (e.g., "What is your desired salary?" or "Are you authorized to work in the US?"), enter your response into the textarea.
-   - Click **Submit Answer & Resume**. The worker picks up the answer and continues filling the form.
+## 6. Add a database migration
 
-4. **Authorize Final Submission**:
-   - Once all steps are complete and the agent is ready to submit, the card prompts for final authorization.
-   - Add an optional review note if desired.
-   - Click **Approve & Submit Application**.
-   - The task transitions back to `queued` with approval metadata attached; the worker claims it, verifies the approval record, clicks the submit button, and marks the task `succeeded`.
+1. Create `supabase/migrations/YYYYMMDDHHMMSS_short_name.sql` with the next
+   unused prefix. Current head is `20260101000008_job_tracker.sql`.
+2. Write additive SQL: tables, columns, indexes, RLS policies with `USING`
+   and `WITH CHECK`, grants revoked from `anon` and `authenticated` where
+   functions are server-only.
+3. Apply with `bun run db:migrate`.
+4. Mirror query-facing types in `apps/server/src/db/schema.ts`. SQL files
+   stay the schema. RLS and triggers cannot live in the Drizzle mirror.
+5. Run `bun run check`.
 
----
+## 7. Run tests
 
-## 3. How to Calibrate LLM Token Budgets and Rate Limits
+```bash
+bun run check        # full gate, same as CI
+bun run test:e2e     # landing, login, auth guard, health
+bun run doctor       # explain a broken local setup
+```
 
-### Goal
+Useful unit suites: `modules/jobs/matcher.test.ts` for matching rules,
+`infrastructure/http/job-import.test.ts` and `url-policy.test.ts` for import
+and SSRF rules, `config/env.test.ts` for startup validation.
 
-Prevent runaway AI costs and protect against API abuse by configuring token spend limits and request throttling.
+## 8. Debug a failing import locally
 
-### Steps
-
-1. **Adjust Daily Token Budget**:
-   - In `.env`, modify the `DAILY_TOKEN_BUDGET` variable (defaults to `1,000,000` tokens per user per calendar day):
-     ```dotenv
-     DAILY_TOKEN_BUDGET=500000
-     ```
-   - The worker atomically reserves tokens via `reserve_llm_tokens()` before calling Gemini and settles the actual usage via `settle_llm_tokens()`. If a user exceeds their budget, calls return `429 Too Many Requests`.
-
-2. **Adjust Discovery and Apply Rate Limits**:
-   - In `.env`, configure the fixed-window limits:
-     ```dotenv
-     RATE_LIMIT_MAX=20              # Max requests per window
-     RATE_LIMIT_WINDOW_SECONDS=60   # Window duration in seconds
-     ```
-   - The API enforces these limits on `POST /tasks/discover` and `POST /tasks/apply` via `consume_rate_limit()` in Postgres.
-
----
-
-## 4. How to Debug Browser Workflows in Headed Mode
-
-### Goal
-
-Visually observe Chromium navigating job applications and interacting with web elements for local debugging.
-
-### Steps
-
-1. **Toggle Headless Setting**:
-   - In `.env`, change `BROWSER_HEADLESS` to `false`:
-     ```dotenv
-     BROWSER_HEADLESS=false
-     ```
-
-2. **Restart the Worker**:
-   - In the terminal running the worker:
-     ```bash
-     bun run worker
-     ```
-
-3. **Launch a Task**:
-   - Create an application task from the web UI.
-   - A Chromium window will open on your desktop, showing Playwright navigating to the job URL, capturing element screenshots, and filling form inputs in real time.
-   - _Note_: Remember to reset `BROWSER_HEADLESS=true` for headless CI or production environments.
-
----
-
-## 5. How to Add and Deploy Database Migrations
-
-### Goal
-
-Add a new column, SQL function, or table without breaking existing RLS security policies or migration tracking.
-
-### Steps
-
-1. **Create the Migration File**:
-   - Add a new `.sql` file in `supabase/migrations/` using timestamp prefix ordering:
-     ```
-     supabase/migrations/20261120000001_add_feature_table.sql
-     ```
-
-2. **Write Migration SQL**:
-   - Include the table creation, RLS enablement, and specific grants:
-     ```sql
-     CREATE TABLE public.custom_data (
-       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-       user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-       content text NOT NULL,
-       created_at timestamptz NOT NULL DEFAULT now()
-     );
-
-     ALTER TABLE public.custom_data ENABLE ROW LEVEL SECURITY;
-
-     CREATE POLICY "custom_data_owner"
-       ON public.custom_data
-       FOR ALL
-       TO authenticated
-       USING (user_id = (SELECT auth.uid()))
-       WITH CHECK (user_id = (SELECT auth.uid()));
-     ```
-
-3. **Apply the Migration Locally**:
-
-   ```bash
-   bun run db:migrate
-   ```
-
-   _The runner executes any unapplied SQL files in alphabetical order and logs them to `public.schema_migrations`._
-
-4. **Update Query Types in Drizzle**:
-   - Mirror the new table types in `apps/server/src/db/schema.ts` for type safety. _Do not use `drizzle-kit push`_.
-
----
-
-## 6. How to Run Integration Tests Against a Local Database
-
-### Goal
-
-Run the complete repository test suite including database integration tests (`repository.integration.test.ts`).
-
-### Steps
-
-1. **Prepare Local Postgres**:
-   - Start a local Postgres container or instance (e.g., via Docker or Supabase CLI):
-     ```bash
-     docker run -d --name vanguard-pg -e POSTGRES_PASSWORD=postgres -p 54322:5432 postgres:16
-     ```
-
-2. **Apply Local Auth/Storage Stubs**:
-   - Run the local stub script to create mock `auth` and `storage` schemas:
-     ```bash
-     psql postgresql://postgres:postgres@localhost:54322/postgres -f supabase/local-stub.sql
-     ```
-
-3. **Run the Test Suite with TEST_DATABASE_URL**:
-   ```bash
-   TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:54322/postgres" bun run test
-   ```
-   The integration suite will apply migrations and execute all database assertions rather than skipping them.
+1. Reproduce with the same URL from the dashboard error message.
+2. Check the scheme: only `http` and `https` pass.
+3. Check DNS: private, loopback, and link-local results are blocked.
+4. Check redirects: every hop is re-validated.
+5. Read `apps/server/src/infrastructure/http/job-import.ts` and
+   `url-policy.ts`, then run their suites:
+   `bunx vitest run apps/server/src/infrastructure/http/`
+6. If the page needs JavaScript or blocks fetchers, use manual entry
+   (section 2). Do not add a headless-browser fetcher without a product
+   decision recorded in [ARCHITECTURE.md](ARCHITECTURE.md).

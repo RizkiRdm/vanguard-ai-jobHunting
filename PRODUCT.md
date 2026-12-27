@@ -8,82 +8,75 @@ web
 
 ## Users
 
-Job seekers managing an active search who want structured application tracking,
-canonical duplicate detection, and explainable rule-based matching without handing
-control or credentials to an AI auto-apply bot.
+Job seekers running an active search who want their applications in one
+trustworthy list, with match reasons they can check and full control over
+every submission.
 
 ## Product Purpose
 
-Vanguard is a personal job search workspace. Users collect real job listings via
-SSRF-guarded URL import or manual entry, inspect transparent rule-based match
-breakdowns against their profile, and track every application from `saved` through
-`applied`, `interview`, `offer`, `rejected`, or `withdrawn`. Success means a clean,
-verifiable pipeline with zero fabricated listings and zero unchecked applications.
+Vanguard collects real postings by URL import or manual entry, shows a
+rule-based match view against your profile, and tracks each application from
+`saved` to `offer`. Success is a clean pipeline: no duplicate postings, no
+invented details, no application sent by anyone but you.
 
 ## Positioning
 
-A privacy-conscious, open-source job search workspace with transparent matching rules
-and a user-controlled application pipeline. Every match signal is derived from
-explicit rules and source text—never black-box AI scores or automated form
-submissions.
+A private job search workspace with transparent matching. Every match signal
+comes from fixed rules over visible text. The posting stays the source of
+truth, and you stay the sender.
 
 ## Operating Context
 
-The user signs in via Supabase Auth, maintains a structured candidate profile and
-private PDF resume, and manages job entries from the dashboard. URL imports fetch
-public job pages through an SSRF-guarded HTTP pipeline that extracts Schema.org
-`JobPosting` JSON-LD or HTML metadata for user review before saving, with manual
-entry always available as a fallback. Developers run the SvelteKit web app and Hono
-API locally; Postgres and private file storage are hosted on Supabase.
+You sign in, maintain a profile and a private PDF resume, and manage jobs
+from the dashboard. URL import fetches a public posting through SSRF
+guards and returns a preview for your review. Matching recomputes from your
+current profile each time you open a job.
 
-Current state: MVP in active pivot on `feat/workspace-pivot`, not deployed.
+Current state: merged to `main` from `feat/workspace-pivot`; local MVP, not
+deployed.
 
 ## Capabilities and Constraints
 
-- **No AI, no auto-apply:** Vanguard contains no LLM SDKs, no prompt pipelines, no
-  browser automation agent, and no background task worker.
-- **URL import with SSRF protection:** HTTP import validates `http`/`https` schemes,
-  resolves DNS to block loopback/private/link-local IPs, re-checks redirects, and
-  enforces timeouts and response size caps.
-- **Duplicate detection:** Job URLs are canonicalized (tracking parameters stripped,
-  host lowercased, trailing slash normalized) and enforced via `(user_id, source_url)`
-  uniqueness.
-- **Rule-based matching:** Profile skills, target role, location, and experience
-  keywords are compared deterministically against job details and descriptions,
-  reporting matched items, unmatched items, and source evidence—never fabricated
-  probabilities.
-- **Private resume storage:** Resume PDFs are checked by size, MIME type, and
-  `%PDF-` magic bytes, stored in a private bucket under server-generated names, and
-  served via short-lived signed URLs.
-- **Least-privilege auth:** Identity comes only from a verified Supabase access
-  token. Every user-owned read and write filters on the authenticated `user_id`; RLS
-  is a backstop, not authorization.
-- **Untrusted external content:** Imported page content and job descriptions are
-  treated strictly as data and rendered as plain text (never `{@html}`).
+- **Manual applications.** No form filling, no auto-submit, no AI. You apply
+  on the employer's site.
+- **URL import with SSRF protection.** Scheme checks, DNS blocking of
+  private and local addresses, redirect re-checks, size and time caps.
+- **Duplicate detection.** Canonical URLs, one entry per
+  `(user_id, source_url)`.
+- **Explainable matching.** Matched and missing skills, role and location
+  calls, and evidence lines. No scores invented from thin air.
+- **Private resumes.** PDF checks by size, type, and signature; private
+  bucket; 60-second signed links.
+- **Least-privilege auth.** Verified token identity; every query filters by
+  the signed-in user; RLS as backstop.
+- **Honest emptiness.** Missing salary, description, or profile fields stay
+  empty and report `unknown` where relevant.
+
+## Money, honestly
+
+No pricing, tiers, billing, or revenue exist today. The value to sell later
+is time saved and a pipeline users trust. Whether users pay for a hosted
+version is a validation question to ask before building billing. See the
+money diagram in [README.md](README.md#how-this-can-make-money).
 
 ## Brand Commitments
 
-Name: Vanguard. Visual and component rules live in `docs/DESIGN.md` and
-`apps/web/src/app.css`: dark matte-black control-room aesthetic (`#0b0c0e` void,
-`#131416` graphite, `#f2f2f2` bone primary CTA, `0.5px` hairlines, weight-400
-headlines).
+Name: Vanguard. Visual rules live in [docs/DESIGN.md](docs/DESIGN.md) and
+`apps/web/src/app.css`: dark matte control-room theme, bone-white primary
+actions, hairline borders.
 
 ## Evidence on Hand
 
-`README.md`, `docs/FEATURES.md`, `docs/DESIGN.md`, `docs/pivot-plan-job-search-workspace-2026-12-24.md`,
-and the SvelteKit/Hono source under `apps/web` and `apps/server`. Absent: customer
-testimonials, benchmarks, pricing, and a hosted deployment — future work must not
+Code under `apps/web` and `apps/server`, contracts in
+`packages/contracts`, feature map in [docs/FEATURES.md](docs/FEATURES.md),
+and tests passing under `bun run check` plus `bun run test:e2e`. Absent:
+deployments, testimonials, benchmarks, pricing. Future work must not
 fabricate them.
 
 ## Product Principles
 
-1. **User-controlled pipeline:** Users review and submit every application manually;
-   Vanguard never applies on their behalf.
-2. **Transparent deterministic matching:** Every match signal is explainable from
-   explicit rules and visible source data.
-3. **Honest data:** Never fabricate listings, employers, salaries, match scores, or
-   outcomes; empty states stay empty.
-4. **Least privilege:** Verified identity on every request, private file storage, no
-   secret exposure to the client.
-5. **Untrusted by default:** External HTML/JSON-LD from job pages is sanitized and
-   treated strictly as untrusted data.
+1. You submit every application yourself.
+2. Match signals stay explainable from visible source text.
+3. Empty states stay empty.
+4. Private data stays behind verified identity and signed links.
+5. External page content is untrusted data, rendered as text.

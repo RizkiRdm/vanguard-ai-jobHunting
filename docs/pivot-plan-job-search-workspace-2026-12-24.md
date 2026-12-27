@@ -1,7 +1,7 @@
 # Vanguard Pivot Plan — Deterministic Job Search Workspace
 
 Date: 2026-12-24
-Status: Draft (awaiting owner approval before execution)
+Status: Implemented — merged to `main` from `feat/workspace-pivot` (2026-12-27); gate fixes followed. Kept as the decision record.
 Source branch: `main` (`3c7e2d5`)
 Proposed working branch: `feat/workspace-pivot`
 

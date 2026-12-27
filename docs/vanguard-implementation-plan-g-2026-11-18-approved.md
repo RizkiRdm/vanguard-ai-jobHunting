@@ -1,5 +1,10 @@
 # Vanguard Implementation Plan: GitHub Issues #88 to #94
 
+> **Superseded (2026-12-28):** pre-pivot roadmap for the removed AI/browser
+> agent. Kept for history. Current direction is in
+> [pivot-plan-job-search-workspace-2026-12-24.md](pivot-plan-job-search-workspace-2026-12-24.md)
+> and [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Prioritized roadmap for resolving all 7 open repository issues. Execution grouped by dependencies and severity for low-effort execution.
 
 ---

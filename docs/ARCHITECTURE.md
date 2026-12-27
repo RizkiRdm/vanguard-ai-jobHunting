@@ -1,153 +1,118 @@
 # Architecture
 
+Why Vanguard is shaped the way it is. For exact endpoints and variables, read
+[REFERENCE.md](REFERENCE.md). For the feature-by-feature map, read
+[FEATURES.md](FEATURES.md).
+
+## The pivot in one paragraph
+
+Vanguard began as an AI agent that discovered jobs and filled application
+forms in a browser. Live use showed the cost of that design: brittle page
+automation, API spend on every step, and trust problems around automatic
+submission. The workspace pivot (plan:
+[pivot-plan-job-search-workspace-2026-12-24.md](pivot-plan-job-search-workspace-2026-12-24.md),
+merged from `feat/workspace-pivot`) removed the AI SDKs, the browser agent,
+the task worker, and the task queue. What remains is smaller: collect
+postings, explain matches with fixed rules, and track status by hand.
+
 ## Processes
 
-| Process | Entry point                          | Job                                                          |
-| ------- | ------------------------------------ | ------------------------------------------------------------ |
-| Web     | `apps/web` (SvelteKit, adapter-node) | UI, Supabase session cookies, server-side calls to the API   |
-| API     | `apps/server/src/api.ts`             | HTTP routes, authentication, validation                      |
-| Worker  | `apps/server/src/worker.ts`          | Claims tasks, runs Playwright and Gemini, updates task state |
+Two processes, kept separate:
 
-API and worker share one package and one deployment image but start separately,
-so a browser-heavy worker cannot block HTTP traffic and each can be restarted or
-scaled on its own.
+```mermaid
+flowchart LR
+    U[Browser] --> W[SvelteKit web<br/>:5173]
+    W -->|server code only<br/>bearer token from cookie| A[Hono API<br/>:8000]
+    A --> DB[(Supabase Postgres)]
+    A --> ST[(Private Storage<br/>resumes bucket)]
+    A -->|public posting URL<br/>SSRF-guarded| EXT[Employer career page]
+```
 
-The browser never calls the API directly. SvelteKit server code holds the Supabase
-access token from the HttpOnly cookie and forwards it as a bearer token. No token
-appears in a URL, and client JavaScript never reads the cookie.
-
-## Package boundaries
-
-One Bun workspace root (Node stays the runtime), three packages: `apps/web`, `apps/server`, `packages/contracts`.
-They stay separate. Merging web into server would put UI code and browser automation in
-one build and one process group; merging contracts into server would make the web build
-depend on the API's runtime dependencies. The only thing they genuinely share is
-`@vanguard/contracts` (Zod schemas, no runtime side effects), and that is already its own
-package. Consolidating the scripts instead — `bun run check`, `bun run doctor` — gets the
-same discoverability without moving a boundary.
+The browser never calls the API directly. SvelteKit server code holds the
+session cookie and forwards requests. The API verifies the Supabase token
+locally against the project JWKS on every route except health.
 
 ## Layers
 
-```text
-HTTP route (Hono)  →  auth + Zod validation  →  service  →  repository  →  Postgres
-                                                   ↘  infrastructure (browser, AI, storage)
-```
+Route handlers stay thin: validate, call a service or repository function,
+format the envelope. SQL lives in repositories under
+`apps/server/src/modules/<domain>/`. Shared Zod contracts live in
+`packages/contracts` and change both apps at once. SQL migration files are
+the schema. `apps/server/src/db/schema.ts` is a query-type mirror only;
+`drizzle-kit push` is not used because RLS, triggers, and grants cannot be
+expressed there.
 
-- `src/modules/*/routes.ts` — HTTP concerns only.
-- `src/modules/*/service.ts` — business rules; testable without Hono.
-- `src/modules/*/repository.ts` — Drizzle queries over `postgres.js`; SQL functions
-  are called with `sql` templates. No queries in routes.
-- `src/db/schema.ts` — typed mirror of the SQL migrations, for query typing only.
-- `src/infrastructure/` — Playwright sessions, Gemini calls, prompts.
-- `packages/contracts` — Zod schemas and inferred types shared by web and server.
+## URL import
 
-## Data model
+Paste a URL, review a preview, save.
 
-`users` mirrors `auth.users`. `user_profiles` holds the applicant data used to fill
-forms. `resumes` live in a private Storage bucket; the profile stores only the
-object path. `tasks` is the durable queue. `jobs` stores listings actually found by
-a discovery task. `llm_usage_log` and `budget_counters` account for token spend.
-`rate_limits` backs fixed-window limits.
+1. `JobImportRequest` validates an `http`/`https` URL.
+2. `url-policy.ts` resolves DNS and rejects private, loopback, and
+   link-local addresses. Redirects are re-checked at each hop.
+3. `job-import.ts` fetches with a timeout and a size cap, strips scripts and
+   styles, and extracts Schema.org `JobPosting` JSON-LD first, then
+   OpenGraph/meta fallbacks.
+4. The dashboard shows a preview. Nothing saves without your review.
+5. Saving canonicalizes the URL (tracking parameters removed, host
+   lowercased, trailing slash normalized) and enforces one row per
+   `(user_id, source_url)`.
 
-Every user-owned table has RLS policies for `auth.uid()`, but the API also uses the
-secret key, so repository queries filter on `user_id` explicitly. RLS is a
-backstop, not the authorization.
+Fetched content is untrusted. It renders as text, never as HTML, and it
+cannot change server rules, because no model reads it.
 
-## Supabase project
+## Matching
 
-Postgres, Auth and Storage are Supabase-managed; the API and worker connect to
-Postgres with `DATABASE_URL` and use the secret key only for Storage and
-token verification. The browser uses the publishable key for sign-in and gets resume
-access through short-lived signed URLs.
+`matchJobToProfile` compares `Profile` fields with the saved job text:
 
-Migrations are plain SQL files in `supabase/migrations`, applied in filename order
-and recorded in `public.schema_migrations` by `bun run db:migrate`. Supabase CLI
-keeps a separate history (`supabase_migrations.schema_migrations`) when using
-`supabase db reset`/`db push`; mixing paths causes re-application failures. This
-repo's single source of truth is `public.schema_migrations` via `bun run db:migrate`
-for both local and hosted environments (see [SETUP.md](SETUP.md#3-database)).
-Cloud promotion is explicit: test migrations on a clean local DB, review
-RLS/grants/functions/triggers/Storage, then apply the same SQL to hosted through a
-reviewed release step — never copy local data or secrets.
+- Skills: whole-term search over title plus description. Short skills such
+  as `go` use non-alphanumeric boundaries so substrings do not count.
+- Role: target-role tokens (length ≥ 3) searched in the job title.
+- Location: remote jobs return `remote`; otherwise location tokens overlap
+  between profile and job.
 
-Drizzle is the query layer, not the migration tool. `drizzle-kit` can describe
-tables, but not RLS policies, `WITH CHECK` clauses, triggers, `SECURITY DEFINER`
-functions, grants or the Storage bucket, and `drizzle-kit migrate` keeps its own
-journal. Letting it own this schema would either drop the security model or re-run
-DDL that is already applied. `supabase/migrations` stays the source of truth and
-`apps/server/src/db/schema.ts` mirrors it for types only; see
-[REFERENCE.md](REFERENCE.md#sql-functions) for the function list.
+Every result carries `evidence` lines. The matcher invents no probability
+and fills no missing qualification. Empty description or empty skills yield
+explicit `unknown` evidence instead of a guess. Deterministic rules cost
+nothing per job, behave the same on every run, and give users something
+they can dispute by reading the posting.
 
-RLS and grants are part of the security model:
+## Security invariants
 
-- Policies are declared `to authenticated` with both `using` and `with check`, so a
-  user cannot read another user's rows or reassign ownership.
-- `(select auth.uid())` is used so the check is evaluated once per statement.
-- Supabase grants EXECUTE on new public functions to `anon` and `authenticated` by
-  default. The queue, budget and rate-limit functions are revoked from those roles
-  and granted to `service_role` only; their `search_path` is pinned.
-- The `resumes` bucket is private, PDF-only, 10 MB, with a policy keyed on the
-  first folder segment matching `auth.uid()`.
+- Identity comes only from a verified token. User ids in bodies, queries,
+  cookies, or client headers are ignored.
+- The secret key bypasses RLS. Application code filters every user-owned
+  query by the authenticated user id. RLS is a backstop.
+- Resume uploads check size, MIME type, and `%PDF-` magic bytes, use a
+  server-generated object name, and serve 60-second signed URLs.
+- Imported pages pass SSRF policy before and during fetch.
+- Missing environment variables abort startup. No fallback secrets.
+- Logs go through the redacting `logger`. Tokens, cookies, and resume
+  contents are never logged.
 
-## Task lifecycle
+## Data
 
-```text
-queued ──claim──▶ running ──finish──▶ succeeded
-  ▲                  │
-  │                  ├── request_approval ──▶ waiting_for_user ──approve/resume──▶ queued
-  │                  ├── retry (bounded, backoff) ──▶ queued
-  │                  └── retries exhausted ──▶ failed
-  └── reclaim_expired_tasks (lease expired, attempts left)
-cancelled from any non-final state by the owner
-```
+Postgres holds `users`, `user_profiles`, `jobs`, and `rate_limits`. Job
+tracking columns arrived in migration `20260101000008_job_tracker.sql`.
+Legacy task tables remain in hosted databases from before the pivot and
+current code does not read them. Deleting them needs a migration and an
+explicit request.
 
-- `claim_task` uses `SELECT … FOR UPDATE SKIP LOCKED`, so two workers cannot take the
-  same row.
-- Each claim sets `lease_expires_at`; the worker heartbeats at one third of the lease.
-- A crashed worker's lease expires and `reclaim_expired_tasks` requeues it.
-- `finish_task` and `request_approval` require the caller's `worker_id` and
-  `status = 'running'`, so a stale worker cannot overwrite newer state.
-- `tasks.approval` holds either a pending request (`reason`, `details`) or an
-  approval (`approved_at`, `note`). The agent captures the submit selector but does
-  not click it; after approval the worker clicks that selector.
+## What was removed, and what returning would take
 
-## Browser automation
+Removed: AI model router and prompts, Playwright application/discovery
+flows, the worker entry point, the Postgres task queue functions, and task
+pages. Playwright remains only for end-to-end tests.
 
-`openSession(userId)` launches Chromium with an ephemeral, isolated browser context.
-No session cookies or storage state are persisted to disk.
-No remote debugging port is exposed and Playwright objects never leave the worker.
+Any return of browser automation or AI features reopens the questions the
+pivot settled: who approves submission, what stops spend, and what happens
+when a page changes shape. Record answers in this file and in
+[pivot-plan-job-search-workspace-2026-12-24.md](pivot-plan-job-search-workspace-2026-12-24.md)
+before adding code.
 
-`runApplication` loops screenshot → `generateJson(AiDecision)` → dispatch, bounded
-by `maxSteps`. Page text is untrusted: the system prompt forbids following
-instructions in the page, revealing secrets, bypassing CAPTCHA, and submitting.
+## Limits today
 
-Discovery navigates DuckDuckGo HTML results and reads only listing links and
-snippets that exist in the DOM. If nothing is found, the task succeeds with zero
-jobs; nothing is fabricated.
-
-## Cost control
-
-`reserve_llm_tokens(user, amount, cap)` performs one conditional UPDATE with the
-daily counter reset, so parallel requests cannot both pass the check.
-`generateJson` reserves, calls the model, then settles the real usage in `finally`
-and appends to `llm_usage_log`. Over-budget calls fail with 429.
-
-## Failure behaviour
-
-- Missing or malformed env vars abort startup with the field names listed.
-- Unhandled errors log server-side and return `{ error: { code, message } }` with no
-  stack trace.
-- `failed` tasks carry a redacted error summary the UI can show.
-- Expired logins or CAPTCHA stop the workflow and park the task for a human.
-
-## Known limits
-
-- Rate limiting and token budget are fixed-window and global per key; fine for a
-  single-user tool, revisit for multi-tenant use.
-- Screenshots are transient worker artifacts and are not stored or served.
-- Resume parsing is not automated; the profile is filled in manually.
-- The schema, RLS policies, grants and the private `resumes` bucket are applied to
-  one hosted Supabase project. Task, browser and AI behaviour was exercised only
-  against a local Postgres, so no hosted end-to-end run is verified.
-- Discovery depends on DuckDuckGo's HTML results; it is a scrape and can break
-  without notice.
+- Import reads public, server-rendered pages. JavaScript-only postings and
+  bot-blocked pages need manual entry.
+- Matching reads profile fields only. It does not read your resume file.
+- Status changes are manual. No calendar, email, or employer-site sync.
+- Local MVP only. Hosting, billing, and pricing remain undecided.

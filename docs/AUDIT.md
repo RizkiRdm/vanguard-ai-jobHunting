@@ -1,5 +1,10 @@
 # Audit of the Python implementation and what replaced it
 
+> **Superseded (2026-12-28):** historical record of the pre-pivot agent. Current
+> product truth lives in [ARCHITECTURE.md](ARCHITECTURE.md) and
+> [REFERENCE.md](REFERENCE.md). Statements below about tasks, AI, or browser
+> automation no longer describe shipped code.
+
 Scope: the FastAPI/SQLAlchemy implementation that existed before the TypeScript
 rewrite (~1,900 lines: `main.py`, `core/`, `modules/`, `shared/`, `UI/`, `tests/`).
 Every item below was confirmed by reading the code, then fixed or removed. The

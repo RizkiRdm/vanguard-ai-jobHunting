@@ -1,5 +1,9 @@
 # Default — Style Reference
 
+> Canonical tokens and component rules live in [docs/DESIGN.md](docs/DESIGN.md)
+> plus `apps/web/src/app.css`. This file is the visual mood reference behind
+> them. If the two disagree, `docs/DESIGN.md` and the CSS win.
+
 > Mission control behind frosted glass — weight 400 headlines float over matte-black panels lit by thin blue ring-light accents.
 
 **Theme:** dark

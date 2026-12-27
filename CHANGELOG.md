@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Workspace pivot merged to `main`** (from `feat/workspace-pivot`): Vanguard
+  is now a job search workspace. URL import (SSRF-guarded) and manual entry
+  feed a job inbox with canonical-URL dedupe, deterministic rule-based match
+  evidence, and status tracking (`saved` → `offer`). Removed AI SDKs, browser
+  agent, task worker, and task queue. Playwright remains for `e2e/` only.
+- **Docs rewritten** to the current product: client-first `README.md` with
+  workflow and value Mermaid diagrams, Diátaxis set in `docs/`, updated
+  `AGENTS.md`. Pre-pivot plans and audits are marked superseded.
+
+### Fixed
+
+- Dashboard `form.importUrl` svelte-check union error (guarded access).
+- `stripHtmlToText` now trims spaces after newlines.
+- Prettier formatting across pivot files so `bun run check` passes.
+
+---
+
 ## [2.0.0] - 2026-12-04
 
 ### Fixed

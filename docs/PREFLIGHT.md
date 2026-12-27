@@ -1,5 +1,9 @@
 # Pre-flight Verification Report (Issue #79)
 
+> **Superseded (2026-12-28):** pre-pivot report for a removed AI migration.
+> Current verification is `bun run check` plus `bun run test:e2e`. See
+> [SETUP.md](SETUP.md#6-verify-the-setup).
+
 Generated: 2026-10-25 | Branch: `feat/preflight-79-ai-migration`
 
 ## Verified (local)
