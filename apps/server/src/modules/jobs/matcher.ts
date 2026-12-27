@@ -57,9 +57,7 @@ export function matchJobToProfile(
     const matchedRoleTokens = roleTokens.filter((token) => containsTerm(titleLower, token));
     if (roleTokens.length > 0 && matchedRoleTokens.length > 0) {
       role_match = 'matched';
-      evidence.push(
-        `Target role keywords matched in title: ${matchedRoleTokens.join(', ')}.`,
-      );
+      evidence.push(`Target role keywords matched in title: ${matchedRoleTokens.join(', ')}.`);
     } else {
       role_match = 'unmatched';
       evidence.push(`Target role "${profile.target_role.trim()}" did not match the job title.`);

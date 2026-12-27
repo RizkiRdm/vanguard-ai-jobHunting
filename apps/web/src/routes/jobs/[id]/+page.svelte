@@ -195,8 +195,7 @@
           name="notes"
           maxlength="5000"
           placeholder="Interview dates, recruiter contacts, next follow-up…"
-          value={job.notes ?? ''}
-        ></textarea>
+          value={job.notes ?? ''}></textarea>
       </div>
 
       <div class="field">
@@ -205,8 +204,7 @@
           id="job-description"
           name="description"
           maxlength="20000"
-          value={job.description ?? ''}
-        ></textarea>
+          value={job.description ?? ''}></textarea>
       </div>
 
       <div class="btn-row">

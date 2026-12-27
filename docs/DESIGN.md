@@ -14,26 +14,26 @@ describes the existing UI only.
 
 ## Colours
 
-| Token         | Value                       | Role                                    |
-| ------------- | --------------------------- | --------------------------------------- |
-| `--void`      | `#0b0c0e`                   | Page background                         |
-| `--graphite`  | `#131416`                   | Panels, cards, auth card                |
-| `--charcoal`  | `#1f1f21`                   | Inputs, nested surfaces                 |
-| `--smoke`     | `#3c3d3e`                   | Reserved for heavier separators         |
-| `--steel`     | `#94949e`                   | Metadata labels, hints, footer text     |
-| `--fog`       | `#a1a1aa`                   | Secondary body text, descriptions       |
-| `--ash`       | `#b4b4bb`                   | Tertiary text, quiet badges             |
-| `--chalk`     | `#cececf`                   | Secondary headings, labels              |
-| `--snow`      | `#ffffff`                   | Primary text                            |
-| `--bone`      | `#f2f2f2` with `--ink` text | Primary action fill                     |
-| `--blue`      | `#3b82f6`                   | Reserved accent                         |
-| `--arc-blue`  | `#60a5fa`                   | Links, `applied` state, active nav      |
-| `--ring-blue` | `#93c5fd`                   | Focus ring                              |
-| `--mint`      | `#4ade80`                   | `offer` / success                       |
-| `--coral`     | `#f87171`                   | `rejected` / error, destructive         |
-| `--amber`     | `#fbbf24`                   | `interview` state only                  |
-| `--hairline`  | `rgba(255,255,255,.07)`     | Borders (0.5px), dividers               |
-| `--soft-fill` | `rgba(255,255,255,.05)`     | Hover fill on quiet controls            |
+| Token         | Value                       | Role                                |
+| ------------- | --------------------------- | ----------------------------------- |
+| `--void`      | `#0b0c0e`                   | Page background                     |
+| `--graphite`  | `#131416`                   | Panels, cards, auth card            |
+| `--charcoal`  | `#1f1f21`                   | Inputs, nested surfaces             |
+| `--smoke`     | `#3c3d3e`                   | Reserved for heavier separators     |
+| `--steel`     | `#94949e`                   | Metadata labels, hints, footer text |
+| `--fog`       | `#a1a1aa`                   | Secondary body text, descriptions   |
+| `--ash`       | `#b4b4bb`                   | Tertiary text, quiet badges         |
+| `--chalk`     | `#cececf`                   | Secondary headings, labels          |
+| `--snow`      | `#ffffff`                   | Primary text                        |
+| `--bone`      | `#f2f2f2` with `--ink` text | Primary action fill                 |
+| `--blue`      | `#3b82f6`                   | Reserved accent                     |
+| `--arc-blue`  | `#60a5fa`                   | Links, `applied` state, active nav  |
+| `--ring-blue` | `#93c5fd`                   | Focus ring                          |
+| `--mint`      | `#4ade80`                   | `offer` / success                   |
+| `--coral`     | `#f87171`                   | `rejected` / error, destructive     |
+| `--amber`     | `#fbbf24`                   | `interview` state only              |
+| `--hairline`  | `rgba(255,255,255,.07)`     | Borders (0.5px), dividers           |
+| `--soft-fill` | `rgba(255,255,255,.05)`     | Hover fill on quiet controls        |
 
 Rules:
 

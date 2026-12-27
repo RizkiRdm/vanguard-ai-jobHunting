@@ -7,7 +7,8 @@ const privateDns: ResolveHost = async () => ['127.0.0.1'];
 
 describe('stripHtmlToText', () => {
   it('removes scripts, styles, and tags while preserving paragraph breaks', () => {
-    const html = '<style>.x{}</style><script>alert(1)</script><p>Hello <b>world</b></p><p>Second</p>';
+    const html =
+      '<style>.x{}</style><script>alert(1)</script><p>Hello <b>world</b></p><p>Second</p>';
     expect(stripHtmlToText(html)).toBe('Hello world\nSecond');
   });
 });

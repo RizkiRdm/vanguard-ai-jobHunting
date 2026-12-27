@@ -35,7 +35,9 @@
 {/if}
 {#if form?.created}
   <p class="form-status success" role="status">
-    {form.duplicate ? 'Job already exists in your workspace (canonical URL matched).' : 'Job saved to workspace.'}
+    {form.duplicate
+      ? 'Job already exists in your workspace (canonical URL matched).'
+      : 'Job saved to workspace.'}
     <a href="/jobs/{form.created}">Open job detail</a>.
   </p>
 {/if}
@@ -44,8 +46,11 @@
 {/if}
 {#if imported}
   <p class="form-status info" role="status">
-    Extracted fields via {imported.extractor === 'jsonld' ? 'Schema.org JobPosting' : imported.extractor === 'meta' ? 'page metadata' : 'URL fallback'}.
-    Review and edit below before saving.
+    Extracted fields via {imported.extractor === 'jsonld'
+      ? 'Schema.org JobPosting'
+      : imported.extractor === 'meta'
+        ? 'page metadata'
+        : 'URL fallback'}. Review and edit below before saving.
   </p>
 {/if}
 
@@ -56,8 +61,9 @@
       <div>
         <h2 class="panel-title">Application Pipeline</h2>
         <p class="panel-description">
-          {jobs.length} {jobs.length === 1 ? 'listing' : 'listings'} shown. Click any role for
-          rule-based match details and notes.
+          {jobs.length}
+          {jobs.length === 1 ? 'listing' : 'listings'} shown. Click any role for rule-based match details
+          and notes.
         </p>
       </div>
     </div>
@@ -108,9 +114,7 @@
     {:else if jobs.length === 0}
       <div class="empty-state">
         <h3>No job listings yet</h3>
-        <p>
-          Import a job posting URL or add a role manually on the right to start your pipeline.
-        </p>
+        <p>Import a job posting URL or add a role manually on the right to start your pipeline.</p>
       </div>
     {:else}
       <ul class="listing-list">
@@ -118,7 +122,9 @@
           <li class="listing-card">
             <div class="task-card-main">
               <div class="task-copy">
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                <div
+                  style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;"
+                >
                   <h3>
                     <a href="/jobs/{job.id}" style="color: var(--snow); text-decoration: none;">
                       {job.title}
@@ -139,7 +145,11 @@
               </div>
 
               <div class="btn-row" style="flex-shrink: 0;">
-                <form method="POST" action="?/updateStatus" style="display: flex; gap: 6px; align-items: center;">
+                <form
+                  method="POST"
+                  action="?/updateStatus"
+                  style="display: flex; gap: 6px; align-items: center;"
+                >
                   <input type="hidden" name="job_id" value={job.id} />
                   <select
                     name="status"
@@ -188,7 +198,7 @@
             name="url"
             type="url"
             required
-            value={imported?.source_url ?? form?.importUrl ?? ''}
+            value={imported?.source_url ?? (form && 'importUrl' in form ? form.importUrl : '')}
             placeholder="https://company.example/careers/role"
           />
         </div>
@@ -215,17 +225,9 @@
           saving = true;
         }}
       >
-        <input
-          type="hidden"
-          name="source_type"
-          value={imported ? 'url_import' : 'manual'}
-        />
+        <input type="hidden" name="source_type" value={imported ? 'url_import' : 'manual'} />
         {#if imported?.raw_metadata}
-          <input
-            type="hidden"
-            name="raw_metadata"
-            value={JSON.stringify(imported.raw_metadata)}
-          />
+          <input type="hidden" name="raw_metadata" value={JSON.stringify(imported.raw_metadata)} />
         {/if}
 
         <div class="field">
@@ -318,8 +320,7 @@
             name="description"
             maxlength="20000"
             placeholder="Paste requirements and responsibilities for deterministic skill matching…"
-            value={imported?.description ?? ''}
-          ></textarea>
+            value={imported?.description ?? ''}></textarea>
         </div>
 
         <button class="btn btn-primary" style="width: 100%;" type="submit" disabled={saving}>

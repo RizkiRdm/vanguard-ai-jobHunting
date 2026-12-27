@@ -165,8 +165,7 @@
           name="summary"
           maxlength="4000"
           placeholder="Brief professional summary…"
-          value={profile?.summary ?? ''}
-        ></textarea>
+          value={profile?.summary ?? ''}></textarea>
       </div>
 
       <button class="btn btn-primary" type="submit" disabled={saving}>

@@ -135,9 +135,7 @@
 <div class="auth-wrap">
   <div class="auth-card">
     <h1>{mode === 'signin' ? 'Sign in' : 'Create account'}</h1>
-    <p class="lead">
-      Vanguard uses Supabase Auth. Credentials are never stored by this app.
-    </p>
+    <p class="lead">Vanguard uses Supabase Auth. Credentials are never stored by this app.</p>
 
     <button
       type="button"
@@ -218,7 +216,12 @@
           aria-describedby={emailError ? 'email-error' : undefined}
         />
         {#if emailError}
-          <p id="email-error" class="form-status error" role="alert" style="margin-top: 6px; margin-bottom: 0;">
+          <p
+            id="email-error"
+            class="form-status error"
+            role="alert"
+            style="margin-top: 6px; margin-bottom: 0;"
+          >
             {emailError}
           </p>
         {/if}

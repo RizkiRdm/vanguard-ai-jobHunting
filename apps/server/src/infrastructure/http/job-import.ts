@@ -75,7 +75,8 @@ export async function safeFetchHtml(
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
           accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-          'user-agent': 'VanguardJobWorkspace/1.0 (+https://github.com/RizkiRdm/vanguard-ai-jobHunting)',
+          'user-agent':
+            'VanguardJobWorkspace/1.0 (+https://github.com/RizkiRdm/vanguard-ai-jobHunting)',
         },
       });
     } catch (err) {
@@ -131,6 +132,7 @@ export function stripHtmlToText(raw: string): string {
       .replace(/<[^>]+>/g, ' '),
   )
     .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
@@ -265,7 +267,8 @@ export function extractJobFromHtml(sourceUrl: string, html: string): JobImportPr
 
       return {
         source_url: sourceUrl,
-        title: asString(posting['title']) ?? readMetaContent(html, 'og:title') ?? readHtmlTitle(html),
+        title:
+          asString(posting['title']) ?? readMetaContent(html, 'og:title') ?? readHtmlTitle(html),
         company: org ? asString(org['name']) : null,
         location,
         work_mode: workMode,
@@ -280,8 +283,7 @@ export function extractJobFromHtml(sourceUrl: string, html: string): JobImportPr
   }
 
   const metaTitle = readMetaContent(html, 'og:title') ?? readHtmlTitle(html);
-  const metaDesc =
-    readMetaContent(html, 'og:description') ?? readMetaContent(html, 'description');
+  const metaDesc = readMetaContent(html, 'og:description') ?? readMetaContent(html, 'description');
   const metaSite = readMetaContent(html, 'og:site_name');
 
   return {

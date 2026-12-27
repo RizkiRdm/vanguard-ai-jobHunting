@@ -12,7 +12,10 @@
   />
 </svelte:head>
 
-<div class="landing-page" style="display: flex; flex-direction: column; gap: 64px; padding: 24px 0 48px;">
+<div
+  class="landing-page"
+  style="display: flex; flex-direction: column; gap: 64px; padding: 24px 0 48px;"
+>
   <!-- Hero -->
   <section class="hero" style="display: flex; flex-direction: column; gap: 18px; max-width: 760px;">
     <div class="animate-fade-in">
@@ -40,7 +43,10 @@
 
   <!-- Illustrative Workspace Preview -->
   <section class="panel animate-fade-in" aria-label="Illustrative workspace preview">
-    <div class="panel-header" style="border-bottom: 0.5px solid var(--hairline); padding-bottom: 12px;">
+    <div
+      class="panel-header"
+      style="border-bottom: 0.5px solid var(--hairline); padding-bottom: 12px;"
+    >
       <div>
         <h2 class="panel-title">Transparent matching, not black-box scores</h2>
         <p class="panel-description">
@@ -53,7 +59,9 @@
 
     <div class="grid-2">
       <div class="listing-card">
-        <div style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;">
+        <div
+          style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;"
+        >
           <div>
             <h3>Backend Engineer (Platform)</h3>
             <p>Example Systems · Remote</p>
@@ -61,8 +69,8 @@
           <span class="pill-tag">url import</span>
         </div>
         <p style="margin-top: 10px;">
-          Rule check: 2 of 3 profile skills found in job description. Target role keywords matched in
-          title.
+          Rule check: 2 of 3 profile skills found in job description. Target role keywords matched
+          in title.
         </p>
       </div>
 
@@ -84,7 +92,9 @@
   <section>
     <div style="margin-bottom: 20px;">
       <h2>How Vanguard works</h2>
-      <p class="lead">Four deterministic steps from collecting a listing to tracking its outcome.</p>
+      <p class="lead">
+        Four deterministic steps from collecting a listing to tracking its outcome.
+      </p>
     </div>
 
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
@@ -110,8 +120,7 @@
         <span class="micro" style="color: var(--arc-blue);">03 / MATCH</span>
         <h3 style="margin: 8px 0 6px;">Explainable Rules</h3>
         <p class="muted" style="font-size: 12px; margin: 0;">
-          Compare your skills, target role, and location against the posting with zero AI
-          guesswork.
+          Compare your skills, target role, and location against the posting with zero AI guesswork.
         </p>
       </div>
 
@@ -119,8 +128,8 @@
         <span class="micro" style="color: var(--mint);">04 / TRACK</span>
         <h3 style="margin: 8px 0 6px;">Manual Pipeline</h3>
         <p class="muted" style="font-size: 12px; margin: 0;">
-          Apply directly on the employer's site and track progress from saved to applied,
-          interview, and offer.
+          Apply directly on the employer's site and track progress from saved to applied, interview,
+          and offer.
         </p>
       </div>
     </div>
@@ -137,8 +146,8 @@
       <div class="panel" style="margin-bottom: 0;">
         <h3 style="margin-bottom: 6px;">Supabase Auth &amp; Private Storage</h3>
         <p class="muted" style="font-size: 12px; margin: 0;">
-          Email or Google OAuth sign-in. Resume PDFs are validated by magic bytes and served only via
-          60-second signed URLs.
+          Email or Google OAuth sign-in. Resume PDFs are validated by magic bytes and served only
+          via 60-second signed URLs.
         </p>
       </div>
 
