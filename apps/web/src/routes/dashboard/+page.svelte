@@ -7,9 +7,6 @@
   const filters = $derived(data.filters);
   const imported = $derived(form?.imported ?? null);
 
-  let importing = $state(false);
-  let saving = $state(false);
-
   const STATUSES = ['saved', 'applied', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
   const WORK_MODES = ['unknown', 'remote', 'hybrid', 'onsite'] as const;
 </script>
@@ -184,13 +181,7 @@
         </div>
       </div>
 
-      <form
-        method="POST"
-        action="?/importUrl"
-        onsubmit={() => {
-          importing = true;
-        }}
-      >
+      <form method="POST" action="?/importUrl">
         <div class="field">
           <label for="import-url">Job posting URL</label>
           <input
@@ -202,8 +193,8 @@
             placeholder="https://company.example/careers/role"
           />
         </div>
-        <button class="btn btn-secondary" style="width: 100%;" type="submit" disabled={importing}>
-          {importing ? 'Fetching metadata…' : 'Fetch job details'}
+        <button class="btn btn-secondary" style="width: 100%;" type="submit">
+          Fetch job details
         </button>
       </form>
     </section>
@@ -218,13 +209,7 @@
         </div>
       </div>
 
-      <form
-        method="POST"
-        action="?/create"
-        onsubmit={() => {
-          saving = true;
-        }}
-      >
+      <form method="POST" action="?/create">
         <input type="hidden" name="source_type" value={imported ? 'url_import' : 'manual'} />
         {#if imported?.raw_metadata}
           <input type="hidden" name="raw_metadata" value={JSON.stringify(imported.raw_metadata)} />
@@ -323,8 +308,8 @@
             value={imported?.description ?? ''}></textarea>
         </div>
 
-        <button class="btn btn-primary" style="width: 100%;" type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save to workspace'}
+        <button class="btn btn-primary" style="width: 100%;" type="submit">
+          Save to workspace
         </button>
       </form>
     </section>

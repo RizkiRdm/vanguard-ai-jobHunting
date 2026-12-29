@@ -61,7 +61,12 @@
         }
         await goto(targetPath, { invalidateAll: true });
       } else {
-        const { data: signUpData, error } = await getClient().auth.signUp({ email, password });
+        const emailRedirectTo = new URL('/auth/callback', window.location.origin).toString();
+        const { data: signUpData, error } = await getClient().auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo },
+        });
         if (error) {
           errorMessage = authErrorMessage(error.message);
           return;
@@ -88,7 +93,11 @@
     }
     resetPending = true;
     try {
-      await getClient().auth.resetPasswordForEmail(email.trim());
+      const redirectTo = new URL('/auth/callback', window.location.origin);
+      redirectTo.searchParams.set('next', '/reset-password');
+      await getClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: redirectTo.toString(),
+      });
     } catch {
       // Deliberately ignored: the confirmation stays neutral either way.
     } finally {

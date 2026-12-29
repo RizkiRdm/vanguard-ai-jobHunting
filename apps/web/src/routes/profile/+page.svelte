@@ -4,7 +4,6 @@
   const profile = $derived(data.profile);
 
   let uploading = $state(false);
-  let saving = $state(false);
 
   function confirmDeleteResume(event: SubmitEvent) {
     if (!confirm('Remove your stored PDF resume?')) {
@@ -51,13 +50,7 @@
       </div>
     </div>
 
-    <form
-      method="POST"
-      action="?/save"
-      onsubmit={() => {
-        saving = true;
-      }}
-    >
+    <form method="POST" action="?/save">
       <div class="grid-2">
         <div class="field">
           <label for="full_name">Full name</label>
@@ -168,9 +161,7 @@
           value={profile?.summary ?? ''}></textarea>
       </div>
 
-      <button class="btn btn-primary" type="submit" disabled={saving}>
-        {saving ? 'Saving…' : 'Save profile'}
-      </button>
+      <button class="btn btn-primary" type="submit">Save profile</button>
     </form>
   </section>
 

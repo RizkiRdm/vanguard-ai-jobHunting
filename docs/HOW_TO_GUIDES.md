@@ -16,7 +16,24 @@ Recipes for specific tasks. For first principles, read
 
 Tokens never go in URLs. The session cookie stays `HttpOnly`.
 
-## 2. Import a job that fails URL import
+## 2. Configure password reset and email redirects
+
+Password reset and sign-up confirmation emails link to
+`/auth/callback?next=/reset-password` (or `/auth/callback` for sign-up).
+Supabase only honours that redirect when its origin is allowlisted; otherwise
+it falls back to the dashboard **Site URL**.
+
+1. In Supabase Dashboard → Authentication → URL Configuration, set **Site
+   URL** to your app origin (e.g. `http://localhost:5173` locally, your real
+   origin when deployed).
+2. Add **Redirect URLs** for `http://localhost:5173/**` (and
+   `<production-origin>/**`).
+3. From `/login`, choose **Forgot password?**, open the emailed link, and set
+   a new password on `/reset-password`.
+
+Local `supabase/config.toml` already allows `http://localhost:5173/**`.
+
+## 3. Import a job that fails URL import
 
 Import fails for common reasons: the page blocks automated fetchers, the
 posting renders with JavaScript only, DNS resolves to a blocked address, or
@@ -108,5 +125,5 @@ and SSRF rules, `config/env.test.ts` for startup validation.
    `url-policy.ts`, then run their suites:
    `bunx vitest run apps/server/src/infrastructure/http/`
 6. If the page needs JavaScript or blocks fetchers, use manual entry
-   (section 2). Do not add a headless-browser fetcher without a product
+   (section 3). Do not add a headless-browser fetcher without a product
    decision recorded in [ARCHITECTURE.md](ARCHITECTURE.md).
