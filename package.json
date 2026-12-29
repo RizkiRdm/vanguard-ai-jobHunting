@@ -20,7 +20,7 @@
     "build": "bun --filter @vanguard/web build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p apps/server && bun --filter @vanguard/web check",
+    "typecheck": "tsc -p apps/server && tsc -p tsconfig.json && bun --filter @vanguard/web check",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build",
     "doctor": "node scripts/doctor.mjs",
     "db:migrate": "tsx apps/server/src/scripts/migrate.ts",
